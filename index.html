@@ -506,7 +506,7 @@ const CATS=[{id:'air',name:'1 · Airspace'},{id:'vfr',name:'2 · VFR weather'},{
 const TILE_URL='https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/VFR_Sectional/MapServer/tile/{z}/{y}/{x}';
 const AIRSPACE_URL='https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Class_Airspace/FeatureServer/0/query';
 const MAX_NATIVE=12, MIN_Z=8; /* FAA sectional service only has levels 8-12 */
-const cv=$('chart'),cx=cv.getContext('2d'); let W=0,H=0,dpr=1;
+const cv=$('chart'),cx=cv.getContext('2d'); let W=0,H=0,dpr=1,fmd=1.25;
 const V={cx:0,cy:0,s:1,min:1,max:1};
 const wxf=lon=>(lon+180)/360, wyf=lat=>(1-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))/Math.PI)/2;
 let CW=0,CH=0,MX=0,MY=0,COX=0,COY=0,mapExp=false;
@@ -536,7 +536,7 @@ function scheduleDraw(){ if(drawQ) return; drawQ=true; requestAnimationFrame(()=
 function drawTiles(){
   const c=cx; c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
   /* on the flat chart pick a tile level that is at least as detailed as the screen's real pixels, so retina screens stay sharp */
-  const zz=mapExp?Math.round(Math.log2(V.s/256)):Math.ceil(Math.log2(V.s*Math.min(dpr,2)/256)-.15), z=Math.max(MIN_Z,Math.min(MAX_NATIVE,zz)), n=1<<z, ts=V.s/n;
+  const zz=mapExp?Math.ceil(Math.log2(V.s*fmd/256)-.15):Math.ceil(Math.log2(V.s*Math.min(dpr,2)/256)-.15), z=Math.max(MIN_Z,Math.min(MAX_NATIVE,zz)), n=1<<z, ts=V.s/n;
   const [lo0,la0]=fromPx(0,0),[lo1,la1]=fromPx(CW,CH);
   const xa=Math.max(0,Math.floor(wxf(lo0)*n)), xb=Math.min(n-1,Math.floor(wxf(lo1)*n)), ya=Math.max(0,Math.floor(wyf(la0)*n)), yb=Math.min(n-1,Math.floor(wyf(la1)*n));
   curZ=z; if((xb-xa+1)*(yb-ya+1)>300) return; if(!playing) prefetchRing(z,xa,xb,ya,yb);
@@ -561,7 +561,7 @@ function clampView(){ V.s=Math.max(V.min,Math.min(V.max,V.s)); V.cx=Math.max(X0-
 function exitMap(){ if(!mapExp) return; mapExp=false; box.style.height=''; cv.style.cssText=''; }
 function enterMap(){
   /* while flying, the chart canvas is much larger than the window so the tilted ground reaches every edge */
-  if(mapExp) return; mapExp=true; box.style.height=H+'px'; CW=3*W; CH=Math.round(2.6*H); MX=1.5*W; MY=1.6*H+H/2; COX=-W; COY=-1.6*H; const md=Math.min(dpr,1.25);
+  if(mapExp) return; mapExp=true; box.style.height=H+'px'; CW=3*W; CH=Math.round(2.6*H); MX=1.5*W; MY=1.6*H+H/2; COX=-W; COY=-1.6*H; const md=fmd=(W<600?Math.min(dpr,2):Math.min(dpr,1.25));
   Object.assign(cv.style,{position:'absolute',left:COX+'px',top:COY+'px',width:CW+'px',height:CH+'px',transformOrigin:'50% 100%'});
   cv.width=Math.round(CW*md); cv.height=Math.round(CH*md); cx.setTransform(md,0,0,md,0,0);
 }
