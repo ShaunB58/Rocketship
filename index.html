@@ -1095,7 +1095,7 @@ async function submit(){
   $('submit').parentElement.remove(); $('next').focus({preventScroll:true}); if(innerWidth<900) $('qpanel').querySelector('.fb').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
   $('next').onclick=()=>{ if(!last){S.idx++; showQ();} else { S.done[S.round]=true; SFX.fanfare(); S.lastClear=starsFor(S.round); if(S.round<4){S.round++; startRound();} else endGame(); } };
 }
-function shareUrl(){ const A=S.A; return location.origin+location.pathname+'#spot='+A.lat.toFixed(4)+','+A.lon.toFixed(4)+'&beat='+S.score; }
+function shareUrl(){ const A=S.A; return (/^https?:/.test(location.protocol)?location.origin+location.pathname:'https://shaunb58.github.io/Rocketship/')+'#spot='+A.lat.toFixed(4)+','+A.lon.toFixed(4)+'&beat='+S.score; }
 async function shareSpot(){ const u=shareUrl(), m=$('shareMsg'), txt='I scored '+S.score+' on The Rocketship Aviation Game from this spot. Can you beat it?';
   try{ if(navigator.share){ await navigator.share({title:'The Rocketship Aviation Game',text:txt,url:u}); return; } }catch(x){ if(x&&x.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(txt+' '+u); m.textContent='Link copied. Paste it to your friend.'; }catch(x){ m.innerHTML='Copy this link: <input readonly value="'+u+'" style="width:100%" onclick="this.select()">'; } }
