@@ -767,7 +767,7 @@ function drawGauge(t){
 function classAt(alt){ for(const b of G.bands) if(alt>=b.lo-1&&(b.open||alt<b.hi+1)) return b; return null; }
 let CLOUDS=[],STARS=[],TR=[],SM=[],SL=[],SS=[],POP=[];
 function initFx(){
-  CLOUDS=[]; for(let i=0;i<30;i++) CLOUDS.push({u:Math.random()*2-1,v:Math.random()*2-1,a:2500+Math.random()*30000,s:.6+Math.random()*.9});
+  CLOUDS=[]; for(let i=0;i<30;i++) CLOUDS.push({u:Math.random()*2-1,v:Math.random()*2-1,a:7000+Math.random()*30000,s:.6+Math.random()*.9});
   STARS=[]; for(let i=0;i<70;i++) STARS.push({u:Math.random()*2-1,v:Math.random()*2-1,r:Math.random()*1.4+.5,ph:Math.random()*6.28});
   G.ds=0; G.bgs=''; TR.length=0; SM.length=0; SL.length=0; SS.length=0; POP.length=0; G.ring=0; G.spin=0; G.ign=0;
 }
@@ -855,7 +855,7 @@ function drawFlight(){
   /* stars also show through the darkened ground, so space looks right on any screen shape */
   if(alt>40000){ const sa=Math.min(1,(alt-40000)/20000)*.9; c.fillStyle='#fff'; for(const st of STARS){ c.globalAlpha=sa*(.4+.6*Math.sin(now/500+st.ph*2)**2); c.fillRect(W/2+st.u*W/2*1.05,(st.v+1)/2*H,st.r,st.r); } c.globalAlpha=1; }
   /* clouds streak past as the rocket climbs through their altitude */
-  for(const cl of CLOUDS){ const rel=alt/cl.a; if(rel<.45||rel>1.7) continue; const al=Math.max(0,1-Math.abs(rel-1)/.7)*.8; if(al<.03) continue; const k=.5+rel; cloudAt(c,gx+cl.u*W/2*k,gy+cl.v*H/3*k,60*cl.s*k,al); }
+  for(const cl of CLOUDS){ const agl=Math.max(0,alt-G.e), rel=agl/cl.a; if(rel<.45||rel>1.7) continue; const al=Math.max(0,1-Math.abs(rel-1)/.7)*.55*Math.min(1,agl/9000); if(al<.03) continue; const k=.5+rel; cloudAt(c,gx+cl.u*W/2*k,gy+cl.v*H/3*k,60*cl.s*k,al); }
   /* speed streaks and shooting stars */
   if(R.moving&&R.vis&&!reduce) for(let i=0;i<2;i++) SL.push({x:Math.random()*W,y:-30,l:40+Math.random()*90,v:16+Math.random()*16});
   if(SL.length){ c.lineWidth=1.3; for(let i=SL.length-1;i>=0;i--){ const q=SL[i]; q.y+=q.v; if(q.y-q.l>H){SL.splice(i,1);continue;} c.strokeStyle='rgba(255,255,255,'+(R.moving?.26:.1)+')'; c.beginPath(); c.moveTo(q.x,q.y-q.l); c.lineTo(q.x,q.y); c.stroke(); } }
@@ -892,7 +892,7 @@ function drawFlight(){
   if(b){ c.fillStyle=css('--'+b.cls); c.beginPath(); c.arc(30,77,6,0,7); c.fill(); c.fillStyle='#fff'; c.font='600 12px '+mono; c.fillText('CLASS '+b.cls+' · '+NAMES[b.cls].toUpperCase(),42,81); }
   const sw=narrow?108:136, sx=W-12-sw; rr(sx,12,sw,56,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle='rgba(255,212,94,.7)'; c.stroke();
   c.textAlign='right'; c.fillStyle='#d9c27a'; c.font='500 10px '+mono; c.fillText('SCORE',sx+sw-12,29); c.fillStyle='#ffd45e'; c.font='700 '+(narrow?22:28)+'px '+disp; c.fillText(FT(Math.round(G.ds)),sx+sw-12,56);
-  if(S.t0&&!S.done[4]&&S.qs&&S.qs.length){ const t=qSecs(), bn=bonusAt(t), tw2=narrow?96:120, tx=Math.round(W/2-tw2/2); if(tx>12+hw+8&&tx+tw2<sx-8){ rr(tx,12,tw2,44,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle=bn>0?'rgba(125,255,176,.7)':'rgba(143,176,224,.5)'; c.stroke(); c.textAlign='center'; c.fillStyle='#fff'; c.font='700 '+(narrow?18:22)+'px '+disp; c.fillText(fmtT(t),tx+tw2/2,40); c.fillStyle=bn>0?'#7dffb0':'#8fb0e0'; c.font='500 10px '+mono; c.fillText(bn>0?'SPEED BONUS +'+bn:'TAKE YOUR TIME',tx+tw2/2,52); } }
+  if(S.t0&&!S.done[4]&&S.qs&&S.qs.length){ const t=qSecs(), bn=bonusAt(t), tw2=narrow?142:130, tx=Math.round(W/2-tw2/2), ty=narrow?H-56:12; if(narrow||(tx>12+hw+8&&tx+tw2<sx-8)){ rr(tx,ty,tw2,44,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle=bn>0?'rgba(125,255,176,.7)':'rgba(143,176,224,.5)'; c.stroke(); c.textAlign='center'; c.fillStyle='#fff'; c.font='700 '+(narrow?18:22)+'px '+disp; c.fillText(fmtT(t),tx+tw2/2,ty+28); c.fillStyle=bn>0?'#7dffb0':'#8fb0e0'; c.font='500 10px '+mono; c.fillText(bn>0?'SPEED BONUS +'+bn:'TAKE YOUR TIME',tx+tw2/2,ty+40); } }
   if(S.streak>1){ rr(sx,74,sw,24,8); c.fillStyle='rgba(228,87,46,.92)'; c.fill(); c.fillStyle='#fff'; c.font='700 13px '+disp; c.textAlign='center'; c.fillText('COMBO ×'+S.streak+' · '+mult(S.streak).toFixed(1)+'x',sx+sw/2,91); }
 }
 function loop(t){ if(!G.active) return; drawGauge(t); if(flight&&!review) drawFlight(); requestAnimationFrame(loop); }
