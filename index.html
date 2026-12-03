@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Rocketship Airspace</title>
+<title>The Rocketship Aviation Game</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
@@ -75,7 +75,7 @@ input[type=text],select{width:100%;font:16px var(--f-body);padding:11px 12px;bor
 .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:4px;padding:10px 12px;cursor:pointer;background:var(--bg)}
 .opt input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent)}
 .fb{border-left:4px solid var(--line);padding:10px 12px;background:var(--bg);border-radius:0 4px 4px 0}
-.fb.ok{border-color:var(--good)} .fb.no{border-color:var(--bad)}
+.fb.ok{border-color:var(--good)} .fb.no{border-color:var(--bad)} .fb.hintbox{border-color:#e0a030}
 .fb b{font-family:var(--f-display);font-size:17px}
 .fb .why{margin-top:6px;color:var(--muted);font-size:14px}
 .prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
@@ -97,7 +97,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
 <div class="wrap">
   <header class="bar">
     <div>
-      <h1>Rocketship Airspace</h1>
+      <h1>The Rocketship Aviation Game</h1>
       <p class="sub">Read the chart. Tap anywhere. Fly the rocket up through the airspace. Get it wrong and it blows up.</p>
     </div>
     <div class="pill" id="scorePill" hidden></div>
@@ -105,8 +105,9 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
 
   <div id="arena" class="arena">
   <section class="wrap" id="left" style="gap:10px">
+    <p class="note" id="srchHelp" style="margin:0">Search any public airport by name, city or code to jump the chart there.</p>
     <div class="chartbar">
-      <div class="srch"><input type="text" id="aptSearch" placeholder="Search airports: name, city or code (Ogden, KOGD, Heber)" autocomplete="off" aria-label="Search airports"><div id="aptRes" class="sres" hidden></div></div>
+      <div class="srch"><input type="text" id="aptSearch" placeholder="Search airports" style="text-overflow:ellipsis" autocomplete="off" aria-label="Search airports by name, city or code"><div id="aptRes" class="sres" hidden></div></div>
       <button class="btn ghost sq" id="zin" aria-label="Zoom in">+</button>
       <button class="btn ghost sq" id="zout" aria-label="Zoom out">−</button>
       <button class="btn ghost" id="zall" style="min-height:44px">Reset view</button>
@@ -734,7 +735,7 @@ function drawRocket(c,x,y,u,moving,now){
 function drawFlight(){
   const R=G.rocket, c=fx, alt=R.alt, h=Math.max(0,alt-G.e), f=Math.log(1+h/400)/Math.log(1+(70000-G.e)/400), now=performance.now();
   V.s=flight.s0*Math.pow(flight.sTop/flight.s0,f); V.cx=flight.cx; V.cy=flight.cy; draw();
-  const tk=Math.min(1,f*2.2), th=TILT*(tk*tk*(3-2*tk)), P=1000, ox=CW/2, oy=CH;
+  const tk=Math.min(1,f*2.2), th=TILT*(tk*tk*(3-2*tk)), P=Math.round(1000*Math.max(.4,Math.min(1,H/700))), ox=CW/2, oy=CH;
   cv.style.transform=th>.3?'perspective('+P+'px) rotateX('+th.toFixed(2)+'deg)':'';
   const Pm=new DOMMatrix(); Pm.m34=-1/P; const M=new DOMMatrix().translate(ox,oy).multiply(Pm).rotateAxisAngle(1,0,0,th).translate(-ox,-oy);
   const pr=(X,Y)=>{ const q=M.transformPoint(new DOMPoint(X,Y,0,1)); return [q.x/q.w+COX,q.y/q.w+COY]; };
@@ -747,7 +748,9 @@ function drawFlight(){
   if(alt>30000&&hy>20){ const sa=Math.min(1,(alt-30000)/25000); c.fillStyle='#fff'; for(const st of STARS){ c.globalAlpha=sa*(.5+.5*Math.sin(now/400+st.ph)); c.fillRect(W/2+st.u*W/2,(st.v+1)/2*hy,st.r,st.r); } c.globalAlpha=1; }
   /* haze where the ground meets the sky */
   if(th>3){ const hz=c.createLinearGradient(0,hy-4,0,hy+H*.2); hz.addColorStop(0,'rgba('+sk[1]+',.95)'); hz.addColorStop(1,'rgba('+sk[1]+',0)'); c.fillStyle=hz; c.fillRect(0,hy-4,W,H*.2+4); }
-  const dk=Math.max(0,Math.min(.55,(alt-22000)/70000)); if(dk>0){ c.fillStyle='rgba(4,8,26,'+dk+')'; c.fillRect(0,Math.max(0,hy),W,H); }
+  const dk=Math.max(0,Math.min(.8,(alt-22000)/48000)); if(dk>0){ c.fillStyle='rgba(4,8,26,'+dk+')'; c.fillRect(0,Math.max(0,hy),W,H); }
+  /* stars also show through the darkened ground, so space looks right on any screen shape */
+  if(alt>40000){ const sa=Math.min(1,(alt-40000)/20000)*.9; c.fillStyle='#fff'; for(const st of STARS){ c.globalAlpha=sa*(.4+.6*Math.sin(now/500+st.ph*2)**2); c.fillRect(W/2+st.u*W/2*1.05,(st.v+1)/2*H,st.r,st.r); } c.globalAlpha=1; }
   /* clouds streak past as the rocket climbs through their altitude */
   for(const cl of CLOUDS){ const rel=alt/cl.a; if(rel<.45||rel>1.7) continue; const al=Math.max(0,1-Math.abs(rel-1)/.7)*.8; if(al<.03) continue; const k=.5+rel; cloudAt(c,gx+cl.u*W/2*k,gy+cl.v*H/3*k,60*cl.s*k,al); }
   const sq=Math.max(.35,Math.cos(th*Math.PI/180)), burn=G.ign>0?1:(R.moving&&R.vis?Math.max(0,1-h/2500):0);
@@ -812,7 +815,9 @@ const SEL=(id,label,opts)=>'<div class="field"><label for="'+id+'">'+label+'</la
 function showQ(){
   S.busy=false; const q=S.qs[S.idx], cat=CATS[S.round], A=S.A, e=A.e, run=S.segs[q.i], seg=run;
   $('prog').style.width=(S.idx/S.qs.length*100)+'%'; G.rocket.vis=true; G.rocket.alt=run.lo;
-  const sc=S.segs[0].cls, tower=(sc==='C'||sc==='D');
+  S.tried=0;
+  /* the tower note only belongs where a Class C or D area is part of the question */
+  const involved=[run].concat(q.first?[]:[S.segs[q.i+1]]).filter(Boolean), tower=involved.some(r=>r.segIdx.some(i=>{ const c=S.raw[i].cls; return c==='C'||c==='D'; }));
   const head='<div class="tag">'+cat.name.slice(4)+' · question '+(S.idx+1)+' of '+S.qs.length+'</div>'; let body='', text='';
   const first=!!q.first, when=cat.id==='vfr'?(S.night?'Night. ':'Day. '):'', tw=(tower&&cat.id!=='air')?' Assume the control tower is operating.':'';
   const altF='<div class="field"><label for="f_alt">Altitude where it changes</label><input type="text" id="f_alt" autocomplete="off" placeholder="e.g. 10,000 MSL"></div><p class="note" style="margin:0">Answer in MSL, the way the chart shows it. Use AGL only where the rule is measured above the ground.</p>';
@@ -829,6 +834,9 @@ function showQ(){
   else if(q.kind==='ent'){ text=(first?'How do you enter the airspace at the surface here under VFR?':'As you climb, at what altitude does the entry requirement change, and what is required above that altitude?')+tw;
     body=(first?'':altF)+'<div class="field"><span class="legendlabel">Entry requirement</span></div>'+[['clr','Hear “cleared into the Class B” with your tail number'],['comm','Establish two-way radio communication: ATC or Tower replies using your tail number'],['ifr','IFR flight plan and an ATC clearance (VFR not allowed)'],['none','Nothing required']].map(o=>'<label class="opt"><input type="radio" name="en" value="'+o[0]+'"><span>'+o[1]+'</span></label>').join(''); }
   $('qpanel').innerHTML=head+'<div class="qtext">'+text+'</div>'+body+'<div class="toast" id="qtoast" role="status"></div><div><button class="btn" id="submit">Fire</button></div>';
+  if(q.kind==='vfr'){ const v=$('f_vis'), c=$('f_cc');
+    v.addEventListener('change',()=>{ if(v.value==='na') c.value='na'; else if(c.value==='na') c.value=''; });
+    c.addEventListener('change',()=>{ if(c.value==='na') v.value='na'; else if(v.value==='na') v.value=''; }); }
   $('submit').onclick=submit; const f=$('f_alt')||$('f_cls'); if(f&&matchMedia('(min-width:800px)').matches) f.focus();
   $('qpanel').querySelectorAll('input[type=text]').forEach(i=>i.addEventListener('keydown',ev=>{if(ev.key==='Enter')submit();}));
 }
@@ -887,7 +895,9 @@ function cloudWhy(seg,night,A){
 }
 function speedWhy(seg,A,r){
   if(r==='mach1') return 'FAR 91.117(a) sets 250 knots only below 10,000 ft MSL. At or above 10,000 ft MSL the limit is Mach 1, because FAR 91.817 bars civil aircraft from supersonic flight without authorization.';
-  if(r==='200'&&A.underB!=null&&seg.cls!=='B'&&seg.hi<=A.underB+1) return 'FAR 91.117(c): in the airspace underlying a Class B area, the limit is 200 knots.';
+  const shelf=A.underB!=null&&seg.cls!=='B'&&seg.hi<=A.underB+1, near=A.near4&&seg.lo<A.e+2100;
+  if(r==='200'&&shelf&&near) return 'Two rules apply here, and both give 200 knots. FAR 91.117(c): in the airspace underlying a Class B area, the limit is 200 knots. FAR 91.117(b): you are also within 4 NM of the primary airport of a Class C or D area, at or below 2,500 ft AGL, which is 200 knots as well.';
+  if(r==='200'&&shelf) return 'FAR 91.117(c): in the airspace underlying a Class B area, the limit is 200 knots.';
   if(r==='200') return 'FAR 91.117(b): at or below 2,500 ft AGL within 4 NM of the primary airport of a Class C or D area, the limit is 200 knots.';
   if(seg.cls==='B') return 'FAR 91.117(a): 250 knots below 10,000 ft MSL. The 200 knot limit applies beneath a Class B area and in VFR corridors, not inside the Class B itself.';
   if(A.near4) return 'Above 2,500 ft AGL the 200 knot rule no longer applies. FAR 91.117(a) still limits you to 250 knots below 10,000 ft MSL.';
@@ -911,6 +921,15 @@ function entryWhy(seg,A){
 async function submit(){
   if(S.busy) return; const q=S.qs[S.idx]; const r=grade(q);
   if(!r){ $('qtoast').textContent='Answer the question first, then fire.'; return; }
+  /* second chance on the "where does it change" questions in categories 2 to 5 */
+  const rc=CATS[S.round].id;
+  if(!r.ok&&rc!=='air'&&!q.first&&!S.tried){
+    S.tried=1; const run=S.segs[q.i], nr=S.segs[q.i+1], from=S.raw[run.segIdx[run.segIdx.length-1]].cls, to=S.raw[nr.segIdx[0]].cls;
+    const old=$('qpanel').querySelector('.hint'); if(old) old.remove();
+    $('qpanel').querySelector('#submit').parentElement.insertAdjacentHTML('beforebegin','<div class="fb hintbox"><b>Not quite. Try once more.</b><div class="why" style="color:var(--fg)">Hint: your rocket is climbing out of Class '+from+' ('+NAMES[from]+') and into Class '+to+' ('+NAMES[to]+'). Find the altitude on the chart where that happens, then think about what the rules say for Class '+to+'. A second try earns half credit.</div></div>');
+    $('qtoast').textContent=''; const hb=$('qpanel').querySelector('.hintbox'); if(hb&&innerWidth<900) hb.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+    return; }
+  const second=!!S.tried&&r.ok; if(second) r.exp='Correct on the second try. '+r.exp;
   S.busy=true; S.anim=true; if(innerWidth<900) $('left').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); $('submit').disabled=true; $('qpanel').querySelectorAll('input,select').forEach(i=>i.disabled=true);
   const cat=CATS[S.round].id, seg=S.segs[q.i], isFirst=(q.kind==='surface'||q.first); S.tot++; const topAlt=seg.open?70000:seg.hi, gb=G.bands[q.i];
   if(cat==='air') gb.show=true; else for(let k=0;k<=q.i;k++) S.segs[k].segIdx.forEach(x=>{G.bands[x].show=true;});
@@ -921,7 +940,8 @@ async function submit(){
   else if(!q.first){ G.bands[seg.segIdx[seg.segIdx.length-1]].showHi=true; S.segs[q.i+1].segIdx.forEach(x=>{G.bands[x].show=true;}); }
   S.anim=false;
   if(r.ok){ G.rocket.vis=true; G.rocket.alt=isFirst?seg.lo:topAlt; }
-  if(r.ok){ S.ok++; S.streak++; S.best=Math.max(S.best,S.streak); S.score+=100+Math.min(S.streak-1,10)*10; S.per[S.round].ok++; } else { S.streak=0; }
+  if(r.ok&&second){ S.score+=50; S.streak=0; S.ok+=.5; S.per[S.round].ok+=.5; }
+  else if(r.ok){ S.ok++; S.streak++; S.best=Math.max(S.best,S.streak); S.score+=100+Math.min(S.streak-1,10)*10; S.per[S.round].ok++; } else { S.streak=0; }
   S.per[S.round].n++; updScore();
   const last=S.idx===S.qs.length-1;
   $('qpanel').insertAdjacentHTML('beforeend','<div class="fb '+(r.ok?'ok':'no')+'"><b>'+(r.ok?'Correct':'Boom. Not quite.')+'</b><div>'+(r.ok?r.exp:'Answer: <b style="font-size:15px">'+r.exp+'</b>')+'</div>'+(r.part&&!r.ok?'<div class="why">'+r.part+'</div>':'')+'<div class="why">'+r.why+'</div></div><div><button class="btn" id="next">'+(last?(S.round===4?'See results':'Next category'):'Next')+'</button></div>');
@@ -957,7 +977,7 @@ $('reviewBtn').onclick=()=>{ if(!flight) return; review=!review; $('arena').clas
   if(review){ box.style.background=''; fx.clearRect(0,0,W,H); V.s=flight.s0; V.cx=flight.cx; V.cy=flight.cy; sizeChart(); updStatus(); } else { sizeChart(); } };
 addEventListener('resize',()=>{ sizeChart(); if(playing){ sizeGauge(); if(flight) flight.sTop=Math.max(V.min,flight.s0/2.4); } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>draw());
-(function(){ const b=REAL.filter(x=>x.cls==='B'); if(b.length){ const x=b[Math.floor(Math.random()*b.length)]; $('aptSearch').placeholder='Search airports by name, city or code (try "'+x.name+'" or "'+x.id+'")'; } })();
+(function(){ const b=REAL.filter(x=>x.cls==='B'); if(b.length){ const x=b[Math.floor(Math.random()*b.length)]; $('aptSearch').placeholder='e.g. '+x.name+' ('+x.id+')'; } })();
 sizeChart(); home(); draw(); updStatus();
 </script>
 </body></html>
