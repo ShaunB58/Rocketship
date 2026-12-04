@@ -1105,6 +1105,15 @@ const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=loc
       noise(1.5,.5,180,3800,'bandpass',.6,.35,.7,.05,-.2,.2); noise(1.2,.4,60,260,'lowpass',.6,.2,0,.04);
       tone(70,1,'sawtooth',.07,.6,160,.2); tone(55,.5,'sine',.5,.6,32,.2);
       [1568,2093,2637,3136].forEach((f,i)=>tone(f,.4,'sine',.035,1.35+i*.06,0,.6)); },
+    /* soft space ambience for the welcome screens: a distant engine rumble and a slow, breathing whoosh */
+    ambient(){ const c=A(); if(!c) return ()=>{}; const t=c.currentTime, master=c.createGain(); master.gain.setValueAtTime(.0001,t); master.gain.exponentialRampToValueAtTime(.5,t+2.5); master.connect(out);
+      const src=(cut,type,q,vol)=>{ const s=c.createBufferSource(); s.buffer=NB; s.loop=true; const f=c.createBiquadFilter(); f.type=type; f.frequency.value=cut; f.Q.value=q; const g=c.createGain(); g.gain.value=vol; s.connect(f); f.connect(g); g.connect(master); s.start(t,Math.random()*2); return {s,f,g}; };
+      const rum=src(110,'lowpass',.9,.28), wh=src(520,'bandpass',.6,.07);
+      const lfo=c.createOscillator(), lg=c.createGain(); lfo.frequency.value=.11; lg.gain.value=.05; lfo.connect(lg); lg.connect(wh.g.gain); lfo.start(t);
+      const sw=c.createOscillator(), sg=c.createGain(); sw.frequency.value=.07; sg.gain.value=220; sw.connect(sg); sg.connect(wh.f.frequency); sw.start(t);
+      const sub=c.createOscillator(), subg=c.createGain(); sub.frequency.value=43; subg.gain.value=.05; sub.connect(subg); subg.connect(master); sub.start(t);
+      let stopped=false; return (fade)=>{ if(stopped) return; stopped=true; const n=c.currentTime, d=fade||1; master.gain.cancelScheduledValues(n); master.gain.setValueAtTime(Math.max(.0001,master.gain.value),n); master.gain.exponentialRampToValueAtTime(.0001,n+d);
+        for(const o of [rum.s,wh.s,lfo,sw,sub]) try{ o.stop(n+d+.1); }catch(e){} }; },
     tick(){ tone(900,.05,'square',.04); } };
 })();
 $('sndBtn').onclick=()=>{ SFX.set(!SFX.on); $('sndBtn').textContent='Sound: '+(SFX.on?'on':'off'); $('sndBtn').setAttribute('aria-pressed',SFX.on); if(SFX.on) SFX.tick(); };
@@ -1331,7 +1340,9 @@ function endGame(){
   requestAnimationFrame(step);
   /* on the chart: the rocket blasts off into space and fireworks go off around it */
   G.finale=true; G.bands.forEach(b=>{ b.show=true; b.showHi=true; }); banner('MISSION COMPLETE',rk); G.rocket.vis=true; FP.length=0; if(!reduce){ flyTo(Math.max(G.rocket.alt,61000)+9000,3800); }
-  let n=0; clearInterval(G.fw); if(!reduce) G.fw=setInterval(()=>{ if(!G.active||!G.finale||++n>6){ clearInterval(G.fw); return; } const bx=W*(.15+Math.random()*.7), by=H*(.12+Math.random()*.38), cols=[['#ffd45e','#fff3c2'],['#7dffb0','#d8ffe9'],['#ff7a4d','#ffd0bd'],['#8fc8ff','#e3f1ff'],['#ff8fd1','#ffe0f3']][n%5];
+  /* more fireworks for a better rank: Airline Captain gets the full show */
+  const bursts={'Airline Captain':6,'Airline First Officer':5,'Commercial Pilot':4,'Private Pilot':3,'Student Pilot':2}[rk]||2;
+  let n=0; clearInterval(G.fw); if(!reduce) G.fw=setInterval(()=>{ if(!G.active||!G.finale||++n>bursts){ clearInterval(G.fw); return; } const bx=W*(.15+Math.random()*.7), by=H*(.12+Math.random()*.38), cols=[['#ffd45e','#fff3c2'],['#7dffb0','#d8ffe9'],['#ff7a4d','#ffd0bd'],['#8fc8ff','#e3f1ff'],['#ff8fd1','#ffe0f3']][n%5];
     /* a shell climbs from the ground with a whistle, then bursts */
     const pn=(bx/W)*1.6-.8, sx0=bx+(Math.random()-.5)*W*.1, sy0=H+10; SFX.whistle(pn); let k=0;
     const rise=setInterval(()=>{ k++; const f=k/18, px=sx0+(bx-sx0)*f, py=sy0+(by-sy0)*(1-Math.pow(1-f,2)); FP.push({x:px,y:py,vx:(Math.random()-.5)*.4,vy:.6,life:.45,s:2.2,col:'#fff1c4'});
@@ -1498,8 +1509,9 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
     }
     drawRocket(c,RK.x,RK.y+Math.sin(now/500)*5,RK.u,true,now,RK.a,.012);
   }
-  function goExplain(){ if(pane) return; pane=1; SFX.start(); $('paneTitle').classList.remove('on'); $('paneExplain').classList.add('on'); $('paneExplain').scrollTop=0; }
-  function closeIntro(){ if(!on) return; intro.classList.add('out'); setTimeout(()=>{ on=false; intro.remove(); document.body.style.overflow=''; sizeChart(); if(fine){ const s=$('aptSearch'); if(s) s.focus({preventScroll:true}); } },reduce?30:520); }
+  let ambStop=null; document.addEventListener('visibilitychange',()=>{ if(document.hidden&&ambStop){ ambStop(.3); ambStop=null; } });
+  function goExplain(){ if(pane) return; pane=1; SFX.start(); ambStop=SFX.ambient(); $('paneTitle').classList.remove('on'); $('paneExplain').classList.add('on'); $('paneExplain').scrollTop=0; }
+  function closeIntro(){ if(!on) return; if(ambStop) ambStop(1); intro.classList.add('out'); setTimeout(()=>{ on=false; intro.remove(); document.body.style.overflow=''; sizeChart(); if(fine){ const s=$('aptSearch'); if(s) s.focus({preventScroll:true}); } },reduce?30:520); }
   $('paneTitle').addEventListener('click',goExplain);
   addEventListener('keydown',e=>{ if(!on||pane) return; if(e.key==='Tab') return; goExplain(); });
   $('goMap').addEventListener('click',closeIntro);
