@@ -553,24 +553,34 @@ function updStatus(){
   else el.textContent='FAA VFR Sectional chart · tile level '+curZ+(curZ>=MAX_NATIVE?' (most detailed)':'')+'. Drag to move across the US; zoom in to read the airspace labels.';
 }
 function prefetchFlight(){ if(!flight) return; let cnt=0; for(const s of [flight.s0,flight.s0/1.4,flight.s0/1.9,flight.sTop]){ const z=Math.max(MIN_Z,Math.min(MAX_NATIVE,Math.ceil(Math.log2(s*fmd/256)-.02))), n=1<<z;
-    const xa=Math.max(0,Math.floor((flight.cx-MX/s)*n)), xb=Math.min(n-1,Math.floor((flight.cx+(CW-MX)/s)*n)), ya=Math.max(0,Math.floor((flight.cy-MY/s)*n)), yb=Math.min(n-1,Math.floor((flight.cy+(CH-MY)/s)*n));
-    if((xb-xa+1)*(yb-ya+1)>240) continue; for(let y=ya;y<=yb;y++) for(let x=xa;x<=xb;x++){ if(++cnt>400) return; getTile(z,x,y); } } }
+    const xa=Math.max(0,Math.floor((flight.cx-W*.85/s)*n)), xb=Math.min(n-1,Math.floor((flight.cx+W*.85/s)*n)), ya=Math.max(0,Math.floor((flight.cy-H*1.1/s)*n)), yb=Math.min(n-1,Math.floor((flight.cy+(CH-MY)/s)*n));
+    if((xb-xa+1)*(yb-ya+1)>230) continue; for(let y=ya;y<=yb;y++) for(let x=xa;x<=xb;x++){ if(++cnt>500) return; getTile(z,x,y); } } }
 function scheduleDraw(){ if(drawQ) return; drawQ=true; requestAnimationFrame(()=>{drawQ=false;draw();}); }
-function drawTiles(){
-  const c=cx; c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
-  /* on the flat chart pick a tile level that is at least as detailed as the screen's real pixels, so retina screens stay sharp */
-  const zz=mapExp?Math.ceil(Math.log2(V.s*fmd/256)-.02):Math.ceil(Math.log2(V.s*Math.min(dpr,2)/256)-.02);
-  const [lo0,la0]=fromPx(0,0),[lo1,la1]=fromPx(CW,CH);
-  /* if that level would need too many tiles (the big flight chart), drop one level instead of drawing nothing */
-  let z=Math.max(MIN_Z,Math.min(MAX_NATIVE,zz)), n, ts, xa, xb, ya, yb;
-  for(;;){ n=1<<z; ts=V.s/n; xa=Math.max(0,Math.floor(wxf(lo0)*n)); xb=Math.min(n-1,Math.floor(wxf(lo1)*n)); ya=Math.max(0,Math.floor(wyf(la0)*n)); yb=Math.min(n-1,Math.floor(wyf(la1)*n)); if((xb-xa+1)*(yb-ya+1)<=240||z<=MIN_Z) break; z--; }
-  curZ=z; if((xb-xa+1)*(yb-ya+1)>600) return; if(!playing) prefetchRing(z,xa,xb,ya,yb);
-  for(let y=ya;y<=yb;y++) for(let x=xa;x<=xb;x++){
+/* range of tiles at level z covering canvas rect [x0,y0]-[x1,y1] */
+function tileRange(z,x0,y0,x1,y1){ const n=1<<z, [lo0,la0]=fromPx(x0,y0), [lo1,la1]=fromPx(x1,y1);
+  const xa=Math.max(0,Math.floor(wxf(lo0)*n)), xb=Math.min(n-1,Math.floor(wxf(lo1)*n)), ya=Math.max(0,Math.floor(wyf(la0)*n)), yb=Math.min(n-1,Math.floor(wyf(la1)*n)); return {n,xa,xb,ya,yb,count:(xb-xa+1)*(yb-ya+1)}; }
+function drawLevel(z,R,fallback){ const c=cx, n=R.n, ts=V.s/n;
+  for(let y=R.ya;y<=R.yb;y++) for(let x=R.xa;x<=R.xb;x++){
     const px=(x/n-V.cx)*V.s+MX, py=(y/n-V.cy)*V.s+MY, t=getTile(z,x,y);
     if(t.ok){ c.drawImage(t.img,px,py,ts+.6,ts+.6); continue; }
+    if(!fallback) continue;
     { const za=Math.max(MIN_Z,z-3); if(za<z) getTile(za,x>>(z-za),y>>(z-za)); }
-    for(let k=1;k<=5&&z-k>=MIN_Z;k++){ const pt=TILES.get((z-k)+'/'+(x>>k)+'/'+(y>>k)); if(pt&&pt.ok){ const sz=pt.img.naturalWidth/(1<<k); c.drawImage(pt.img,(x-((x>>k)<<k))*sz,(y-((y>>k)<<k))*sz,sz,sz,px,py,ts+.6,ts+.6); break; } }
-  }
+    for(let k=1;k<=5&&z-k>=MIN_Z;k++){ const pt=TILES.get((z-k)+'/'+(x>>k)+'/'+(y>>k)); if(pt&&pt.ok){ const sz=pt.img.naturalWidth/(1<<k); c.drawImage(pt.img,(x-((x>>k)<<k))*sz,(y-((y>>k)<<k))*sz,sz,sz,px,py,ts+.6,ts+.6); break; } } } }
+/* the part of the big flight canvas that actually shows on screen near the rocket; only this needs full detail */
+const fineRect=()=>[MX-W*.85,MY-H*1.1,MX+W*.85,CH];
+function drawTiles(){
+  const c=cx; c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
+  /* pick a tile level that is at least as detailed as the screen's real pixels, so retina screens stay sharp */
+  const zz=mapExp?Math.ceil(Math.log2(V.s*fmd/256)-.02):Math.ceil(Math.log2(V.s*Math.min(dpr,2)/256)+(dpr>=1.5?.35:-.02));
+  let z=Math.max(MIN_Z,Math.min(MAX_NATIVE,zz)), R;
+  if(mapExp&&flight){
+    /* flight: a coarse level over the whole oversized canvas (mostly the far, squashed distance), then full detail where you look */
+    let zc=z; for(;;){ R=tileRange(zc,0,0,CW,CH); if(R.count<=100||zc<=MIN_Z) break; zc--; } drawLevel(zc,R,true);
+    const F=fineRect(); for(;;){ R=tileRange(z,F[0],F[1],F[2],F[3]); if(R.count<=230||z<=MIN_Z) break; z--; }
+    curZ=z; if(z>zc) drawLevel(z,R,false); return; }
+  for(;;){ R=tileRange(z,0,0,CW,CH); if(R.count<=240||z<=MIN_Z) break; z--; }
+  curZ=z; if(R.count>600) return; if(!playing) prefetchRing(z,R.xa,R.xb,R.ya,R.yb);
+  drawLevel(z,R,true);
 }
 function prefetchRing(z,xa,xb,ya,yb){ const n=1<<z; for(let y=ya-1;y<=yb+1;y++) for(let x=xa-1;x<=xb+1;x++){ if(x<0||y<0||x>=n||y>=n) continue; if(x>=xa&&x<=xb&&y>=ya&&y<=yb) continue; getTile(z,x,y); } }
 function draw(){
@@ -706,9 +716,11 @@ function computeA(lat,lon,e,raw){
   const vols=[], A={lat,lon,e,eOk:true,veil:false,near4:false,cCeil:null,underB:null,inB:false,found:[],names:[]};
   let shelf=null;
   for(const f of raw.pt){ const v=toVol(f.attributes||{},e); if(!v) continue;
+    /* the data says 700 AGL but the chart shows no magenta vignette along this area's edge: use 1,200 AGL like the chart */
+    if(f.__vig===false&&v.cls==='E'&&v.loRef==='AGL'&&Math.abs(v.lo-e-700)<=5){ v.lo=e+1200; v.noVig=true; }
     vols.push(v);
     A.names.push(v.cls+':'+String(v.name||'').toUpperCase().trim());
-    A.found.push('Class '+v.cls+(v.name?' · '+v.name:'')+' · '+(v.loRef==='SFC'?'SFC':(v.loRef==='AGL'?Math.round(v.lo-e)+' AGL':v.lo))+' to '+(v.hiRef==='AGL'?Math.round(v.hi-e)+' AGL':v.hi));
+    A.found.push('Class '+v.cls+(v.name?' · '+v.name:'')+(v.noVig?' (data said 700 AGL, but the chart shows no magenta vignette here, so 1,200 AGL)':'')+' · '+(v.loRef==='SFC'?'SFC':(v.loRef==='AGL'?Math.round(v.lo-e)+' AGL':v.lo))+' to '+(v.hiRef==='AGL'?Math.round(v.hi-e)+' AGL':v.hi));
     if(v.cls==='B'){ if(v.loRef==='SFC') A.inB=true; else shelf=shelf==null?v.lo:Math.min(shelf,v.lo); }
     if(v.cls==='C') A.cCeil=Math.max(A.cCeil||0,v.hi);
     if((v.cls==='C'||v.cls==='D')&&v.loRef==='SFC'&&f.geometry&&f.geometry.rings){
@@ -724,6 +736,69 @@ function computeA(lat,lon,e,raw){
   vols.push({cls:'E',lo:e+1200,loRef:'AGL',hi:18000,hiRef:'MSL'},{cls:'A',lo:18000,loRef:'MSL',hi:60000,hiRef:'MSL'},{cls:'E',lo:60000,loRef:'MSL',hi:70000,hiRef:'MSL'});
   A.bands=buildStack(vols,e); return A;
 }
+/* ---------- Checking the chart itself for a magenta vignette ----------
+   The FAA data does not always say whether a Class E5 area starts at 700 or 1,200 ft AGL. On the chart, a 700 ft AGL area
+   is the one with the magenta vignette shaded along the INSIDE of its edge. So for each E area the data calls 700 AGL,
+   walk around its edge, read the real sectional tile pixels just inside and just outside, and see if the magenta shading is there. */
+const TPX=new Map();
+async function tilePixels(z,x,y){ const k=z+'/'+x+'/'+y; if(TPX.has(k)) return TPX.get(k);
+  const p=(async()=>{ const r=await fetchT(TILE_URL.replace('{z}',z).replace('{y}',y).replace('{x}',x),6000); if(!r.ok) throw 0; const bm=await createImageBitmap(await r.blob());
+    const c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(bm,0,0); return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data}; })();
+  TPX.set(k,p); p.catch(()=>TPX.delete(k)); if(TPX.size>80) TPX.delete(TPX.keys().next().value); return p; }
+function inRings(rings,lon,lat){ let ins=false; for(const r of rings){ for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j]; if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi)) ins=!ins; } } return ins; }
+async function vignetteCheck(rings,lat0){
+  const Z=10, n=1<<Z, kx=Math.cos(lat0*Math.PI/180)*60, ky=60;   /* local NM per degree */
+  const segs=[]; let per=0; for(const r of rings) for(let i=1;i<r.length;i++){ const a=r[i-1],b=r[i], L=Math.hypot((b[0]-a[0])*kx,(b[1]-a[1])*ky); if(L>0){ segs.push({a,b,L,s:per}); per+=L; } }
+  if(per<2) return null;
+  const N=Math.min(48,Math.max(16,Math.round(per/1.5))), pts=[];
+  for(let k=0;k<N;k++){ const t=(k+.5)/N*per; const sg=segs.find(q=>t>=q.s&&t<=q.s+q.L)||segs[segs.length-1], f=(t-sg.s)/sg.L;
+    const bx=sg.a[0]+(sg.b[0]-sg.a[0])*f, by=sg.a[1]+(sg.b[1]-sg.a[1])*f, dx=(sg.b[0]-sg.a[0])*kx/sg.L, dy=(sg.b[1]-sg.a[1])*ky/sg.L; pts.push({bx,by,nx:-dy,ny:dx}); }
+  const pxOf=(lon,lat)=>({X:wxf(lon)*n*256,Y:wyf(lat)*n*256});
+  const need=new Set(); const offs=[.15,.35,.6,.9];
+  for(const p of pts) for(const d of offs) for(const sgn of [1,-1]){ const {X,Y}=pxOf(p.bx+sgn*p.nx*d/kx,p.by+sgn*p.ny*d/ky); need.add(Math.floor(X/256)+','+Math.floor(Y/256)); }
+  if(need.size>24) return null;
+  const tiles={}; await Promise.all([...need].map(async k=>{ const [x,y]=k.split(',').map(Number); try{ tiles[k]=await tilePixels(Z,x,y); }catch(e){ tiles[k]=null; } }));
+  const mag=(lon,lat)=>{ const {X,Y}=pxOf(lon,lat), tx=Math.floor(X/256), ty=Math.floor(Y/256), t=tiles[tx+','+ty]; if(!t) return null;
+    const px=Math.floor((X-tx*256)*t.w/256), py=Math.floor((Y-ty*256)*t.h/256); let r=0,g=0,b=0,c=0;
+    for(let yy=Math.max(0,py-1);yy<=Math.min(t.h-1,py+1);yy++) for(let xx=Math.max(0,px-1);xx<=Math.min(t.w-1,px+1);xx++){ const i=(yy*t.w+xx)*4; r+=t.d[i]; g+=t.d[i+1]; b+=t.d[i+2]; c++; }
+    r/=c; g/=c; b/=c; return (r-g)>=26&&(b-g)>=6; };
+  let valid=0, vig=0;
+  for(const p of pts){ /* make the normal point into the area */
+    let sx=1; if(!inRings(rings,p.bx+p.nx*.3/kx,p.by+p.ny*.3/ky)){ if(inRings(rings,p.bx-p.nx*.3/kx,p.by-p.ny*.3/ky)) sx=-1; else continue; }
+    let hin=0, hout=0, ok=true; for(const d of offs){ const a=mag(p.bx+sx*p.nx*d/kx,p.by+sx*p.ny*d/ky), b=mag(p.bx-sx*p.nx*d/kx,p.by-sx*p.ny*d/ky); if(a===null||b===null){ ok=false; break; } hin+=a?1:0; hout+=b?1:0; }
+    if(!ok) continue; valid++; if(hin>=2&&hout<=1) vig++; }
+  if(valid<8) return null; const ratio=vig/valid; return ratio>=.25?true:(ratio<.1?false:null); }
+/* A second, local test, the way a pilot reads it: look outward from the spot in many directions. Along each line, find the first
+   magenta vignette band. A vignette is darkest at its outer edge and fades toward the 700 ft area. If you meet the faded side first
+   and the dark edge last, you are inside the 700 ft area; if you hit the dark edge first, you are outside it. */
+async function rayVote(lat,lon){
+  const Z=11, n=1<<Z, kx=Math.cos(lat*Math.PI/180)*60, ky=60, RN=10, ST=.06, NR=24;
+  const pxOf=(lo,la)=>({X:wxf(lo)*n*256,Y:wyf(la)*n*256});
+  const c0=pxOf(lon,lat), rpx=pxOf(lon+RN/kx,lat).X-c0.X; const need=new Set();
+  for(let tx=Math.floor((c0.X-rpx)/256);tx<=Math.floor((c0.X+rpx)/256);tx++) for(let ty=Math.floor((c0.Y-rpx*1.4)/256);ty<=Math.floor((c0.Y+rpx*1.4)/256);ty++) need.add(tx+','+ty);
+  if(need.size>30) return null;
+  const tiles={}; await Promise.all([...need].map(async k=>{ const [x,y]=k.split(',').map(Number); try{ tiles[k]=await tilePixels(Z,x,y); }catch(e){ tiles[k]=null; } }));
+  const sc=(lo,la)=>{ const {X,Y}=pxOf(lo,la), tx=Math.floor(X/256), ty=Math.floor(Y/256), t=tiles[tx+','+ty]; if(!t) return null;
+    const px=Math.floor((X-tx*256)*t.w/256), py=Math.floor((Y-ty*256)*t.h/256); let r=0,g=0,b=0,c=0;
+    for(let yy=Math.max(0,py-1);yy<=Math.min(t.h-1,py+1);yy++) for(let xx=Math.max(0,px-1);xx<=Math.min(t.w-1,px+1);xx++){ const i=(yy*t.w+xx)*4; r+=t.d[i]; g+=t.d[i+1]; b+=t.d[i+2]; c++; }
+    r/=c; g/=c; b/=c; return (b-g)>-4?Math.max(0,r-g):0; };
+  let vin=0, vout=0;
+  for(let k=0;k<NR;k++){ const a=k/NR*Math.PI*2, ux=Math.cos(a), uy=Math.sin(a), prof=[]; let bad=false;
+    for(let d=0;d<=RN;d+=ST){ const v=sc(lon+ux*d/kx,lat+uy*d/ky); if(v===null){ bad=true; break; } prof.push(v); }
+    if(bad) continue; const sm=prof.map((v,i)=>(prof[Math.max(0,i-1)]+v+prof[Math.min(prof.length-1,i+1)])/3), T=22;
+    let i0=-1; for(let i=0;i<sm.length;i++){ if(sm[i]>=T){ i0=i; break; } } if(i0<0) continue;
+    let i1=i0; while(i1+1<sm.length&&sm[i1+1]>=T) i1++; const L=i1-i0+1; if(L<6) continue;   /* thin lines (roads, rings) are not vignettes */
+    let ip=i0; for(let i=i0;i<=i1;i++) if(sm[i]>sm[ip]) ip=i; const pos=(ip-i0)/Math.max(1,L-1);
+    if(pos>.62) vin++; else if(pos<.38) vout++; }
+  if(vout>=4&&vout>=2*vin) return 'out'; if(vin>=4&&vin>=2*vout) return 'in'; return null; }
+async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[];
+  for(const f of raw.pt){ const v=toVol(f.attributes||{},e); if(!v||v.cls!=='E'||v.loRef!=='AGL'||Math.abs(v.lo-e-700)>5||!f.geometry||!f.geometry.rings) continue;
+    f.__vig=null; jobs.push(vignetteCheck(f.geometry.rings,(f.geometry.rings[0][0]||[0,40])[1]).then(r=>{ f.__vig=r; }).catch(()=>{ f.__vig=null; })); }
+  if(!jobs.length) return;
+  let ray=null; jobs.push(rayVote(lat,lon).then(r=>{ ray=r; }).catch(()=>{}));
+  await Promise.race([Promise.all(jobs),new Promise(r=>setTimeout(r,7000))]);
+  /* the local look decides when it is clear; otherwise the walk around the area's edge does */
+  for(const f of raw.pt){ if(!('__vig' in f)) continue; if(ray==='out') f.__vig=false; else if(ray==='in') f.__vig=true; f.__ray=ray; } }
 let tapSeq=0;
 async function onTap(x,y){ if(playing) return; const [lon,lat]=fromPx(x,y); S.chal=0; $('challenge').hidden=true; return pickSpot(lat,lon); }
 async function pickSpot(lat,lon){
@@ -733,6 +808,7 @@ async function pickSpot(lat,lon){
   $('spotInfo').textContent='Reading the FAA airspace at this spot…'; $('dataNote').textContent='';
   await new Promise(r=>setTimeout(r,250)); if(my!==tapSeq) return;
   const raw=await loadRaw(lat,lon); if(my!==tapSeq) return;
+  if(!raw.err&&raw.e!==null){ $('spotInfo').textContent='Checking the chart for magenta vignettes…'; await checkVignettes(raw,lat,lon); if(my!==tapSeq) return; }
   const eKnown=raw.e!==null; pick.raw=raw; pick.A=computeA(lat,lon,eKnown?raw.e:0,raw); pick.A.eOk=eKnown; showSpot(raw);
 }
 function showSpot(raw){
@@ -977,11 +1053,18 @@ const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=loc
   const noise=(dur,vol,f0,f1,type,delay,wet,q,atk,p0,p1)=>{ const c=A(); if(!c) return; const t=c.currentTime+(delay||0), s=c.createBufferSource(); s.buffer=NB; const f=c.createBiquadFilter(); f.type=type||'lowpass'; if(q) f.Q.value=q; f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(f1,t+dur); const g=c.createGain(); env(g,t,atk!=null?atk:Math.min(.08,dur/4),dur,vol); s.connect(f); f.connect(g); dest(p0!=null?pan(c,g,p0,p1,t,dur):g,wet); s.start(t,Math.random()*Math.max(0,2.8-dur)); s.stop(t+dur+.1); };
   const crunch=amt=>{ const n=1024, cv=new Float32Array(n); for(let i=0;i<n;i++){ const x=i*2/n-1; cv[i]=(1+amt)*x/(1+amt*Math.abs(x)); } const w=ac.createWaveShaper(); w.curve=cv; w.oversample='2x'; return w; };
   return { get on(){ return on; }, set(v){ on=v; try{ localStorage.setItem('rs_sound',v?'1':'0'); }catch(e){} },
-    /* engine light: a rumble that builds, a gritty low growl and crackle */
+    /* engine light, modeled on a real launch: igniter pops, a "fwoomp" as it catches, then a fluttering roar
+       with the crackle of supersonic exhaust and a deep rumble underneath */
     ignite(){ const c=A(); if(!c) return; const t=c.currentTime;
-      const s=c.createBufferSource(); s.buffer=NB; const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.setValueAtTime(90,t); f.frequency.exponentialRampToValueAtTime(1300,t+1.3); const g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.5,t+1.1); g.gain.exponentialRampToValueAtTime(.0001,t+1.9); s.connect(f); f.connect(g); dest(g,.25); s.start(t); s.stop(t+2);
-      const o=c.createOscillator(), og=c.createGain(), w=crunch(6); o.type='sawtooth'; o.frequency.setValueAtTime(38,t); o.frequency.exponentialRampToValueAtTime(95,t+1.5); og.gain.setValueAtTime(.0001,t); og.gain.exponentialRampToValueAtTime(.12,t+.9); og.gain.exponentialRampToValueAtTime(.0001,t+1.8); o.connect(w); w.connect(og); dest(og,.15); o.start(t); o.stop(t+1.9);
-      for(let i=0;i<14;i++) noise(.04,.12,2500,1800,'bandpass',.15+Math.random()*1.4,0,2,.004); },
+      [0,.07,.16].forEach(d=>noise(.04,.25,3500,1500,'bandpass',d,.3,1.5,.002,(Math.random()-.5)*.4));
+      noise(.35,.45,180,1600,'lowpass',.2,.35,1,.06);
+      const roar=(cut,vol,q)=>{ const s=c.createBufferSource(); s.buffer=NB; s.loop=true; const f=c.createBiquadFilter(); f.type='lowpass'; f.Q.value=q||.7; f.frequency.setValueAtTime(cut*.4,t+.25); f.frequency.exponentialRampToValueAtTime(cut,t+.9);
+        const g=c.createGain(); g.gain.setValueAtTime(.0001,t+.25); g.gain.exponentialRampToValueAtTime(vol,t+.85); g.gain.setValueAtTime(vol,t+1.6); g.gain.exponentialRampToValueAtTime(.0001,t+2.4);
+        const fl=c.createGain(); fl.gain.value=1; for(const [hz,dp] of [[11,.18],[6.5,.12],[17,.08]]){ const o=c.createOscillator(), og=c.createGain(); o.frequency.value=hz*(0.9+Math.random()*.2); og.gain.value=dp; o.connect(og); og.connect(fl.gain); o.start(t); o.stop(t+2.5); }
+        s.connect(f); f.connect(fl); fl.connect(g); dest(g,.3); s.start(t+.2,Math.random()); s.stop(t+2.5); };
+      roar(1100,.26,.8); roar(220,.36,1.2);
+      const o=c.createOscillator(), og=c.createGain(), w=crunch(5); o.type='sine'; o.frequency.setValueAtTime(40,t+.25); o.frequency.linearRampToValueAtTime(52,t+1.6); og.gain.setValueAtTime(.0001,t+.25); og.gain.exponentialRampToValueAtTime(.35,t+.9); og.gain.setValueAtTime(.35,t+1.6); og.gain.exponentialRampToValueAtTime(.0001,t+2.3); o.connect(w); w.connect(og); dest(og,.1); o.start(t+.25); o.stop(t+2.4);
+      for(let i=0;i<70;i++){ const d=.45+Math.random()*1.7; noise(.008+Math.random()*.02,.05+Math.random()*.12,1800+Math.random()*4000,1200,'bandpass',d,.15,2,.001,(Math.random()-.5)*.9); } },
     /* a climb: filtered roar that sweeps up and across */
     whoosh(d){ const dd=Math.max(.6,d); noise(dd,.55,220,2400,'bandpass',0,.2,.9,.12,-.5,.5); noise(dd*.9,.28,60,180,'lowpass',0,0,0,.1); },
     /* correct answer: bright two-note chime with a shimmer on top, rising with the combo */
@@ -1041,7 +1124,8 @@ function renderCats(){ $('cats').innerHTML=CATS.map((c,i)=>'<button type="button
 function goCat(i){ if(!G.active||S.anim) return; const o=S.per[i]; S.ok-=o.ok; S.tot-=o.n; S.per[i]={ok:0,n:0}; S.done[i]=false; S.round=i; FP.length=0; startRound(); if(innerWidth<900) $('left').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); }
 $('cats').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(b) goCat(+b.dataset.i); });
 const bonusAt=t=>t<=10?100:t>=70?0:Math.round(100*(70-t)/60);
-const mult=n=>1+Math.min(Math.max(n-1,0),10)*.1;
+/* combo multiplier: +0.1 per correct answer in a row up to 2.0, then +0.2 each with no cap */
+const mult=n=>{ const k=Math.max(n-1,0); return k<=10?1+k*.1:2+(k-10)*.2; };
 const qSecs=()=>S.t0?((S.tEnd||performance.now())-S.t0)/1000:0;
 const fmtT=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function updScore(){ $('scorePill').hidden=false; $('scorePill').textContent='Score '+S.score+' · Streak '+S.streak; }
@@ -1234,7 +1318,7 @@ function endGame(){
   requestAnimationFrame(step);
   /* on the chart: the rocket blasts off into space and fireworks go off around it */
   G.finale=true; G.bands.forEach(b=>{ b.show=true; b.showHi=true; }); banner('MISSION COMPLETE',rk); G.rocket.vis=true; FP.length=0; if(!reduce){ flyTo(Math.max(G.rocket.alt,61000)+9000,3800); }
-  let n=0; clearInterval(G.fw); if(!reduce) G.fw=setInterval(()=>{ if(!G.active||!G.finale||++n>7){ clearInterval(G.fw); return; } const bx=W*(.15+Math.random()*.7), by=H*(.12+Math.random()*.38), cols=[['#ffd45e','#fff3c2'],['#7dffb0','#d8ffe9'],['#ff7a4d','#ffd0bd'],['#8fc8ff','#e3f1ff'],['#ff8fd1','#ffe0f3']][n%5];
+  let n=0; clearInterval(G.fw); if(!reduce) G.fw=setInterval(()=>{ if(!G.active||!G.finale||++n>6){ clearInterval(G.fw); return; } const bx=W*(.15+Math.random()*.7), by=H*(.12+Math.random()*.38), cols=[['#ffd45e','#fff3c2'],['#7dffb0','#d8ffe9'],['#ff7a4d','#ffd0bd'],['#8fc8ff','#e3f1ff'],['#ff8fd1','#ffe0f3']][n%5];
     /* a shell climbs from the ground with a whistle, then bursts */
     const pn=(bx/W)*1.6-.8, sx0=bx+(Math.random()-.5)*W*.1, sy0=H+10; SFX.whistle(pn); let k=0;
     const rise=setInterval(()=>{ k++; const f=k/18, px=sx0+(bx-sx0)*f, py=sy0+(by-sy0)*(1-Math.pow(1-f,2)); FP.push({x:px,y:py,vx:(Math.random()-.5)*.4,vy:.6,life:.45,s:2.2,col:'#fff1c4'});
