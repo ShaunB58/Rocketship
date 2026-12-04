@@ -253,7 +253,9 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
         <label>Class C ceiling here, ft MSL <input type="text" id="f_cCeil" inputmode="numeric" style="width:80px"></label>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="addRow" type="button">Add layer</button><button class="btn ghost" id="applyRows" type="button">Apply</button></div>
+      <p class="note" id="vigWarn" hidden style="color:var(--bad);font-weight:600"></p>
       <p class="note" id="dataNote"></p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ghost" id="reportBtn" type="button" style="min-height:36px;padding:6px 12px;font-size:14px">Copy problem report</button><span class="note" id="reportMsg"></span></div>
     </details>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="launch" disabled>Launch the rocket</button><button class="btn ghost" id="basicsMap" type="button">Airspace basics</button></div>
   </section>
@@ -919,7 +921,8 @@ async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[]; VDI
   /* the local look decides when it is clear; otherwise the walk around the area's edge does */
   const edge=raw.pt.filter(f=>'__vig' in f).map(f=>f.__vig);
   raw.vdiag='Chart check: tiles read '+VDIAG.ok+(VDIAG.fail?', failed '+VDIAG.fail:'')+'; edge walk '+(edge.map(v=>v===true?'vignette':v===false?'none':'unsure').join('/')||'-')+'; looking outward '+(rayVote.last?rayVote.last.vin+' in, '+rayVote.last.vout+' out':'no result')+'.';
-  for(const f of raw.pt){ if(!('__vig' in f)) continue; if(ray==='out') f.__vig=false; else if(ray==='in') f.__vig=true; f.__ray=ray; } }
+  for(const f of raw.pt){ if(!('__vig' in f)) continue; if(ray==='out') f.__vig=false; else if(ray==='in') f.__vig=true; f.__ray=ray; }
+  raw.vUnsure=raw.pt.some(f=>('__vig' in f)&&f.__vig===null); }
 /* size of an airspace polygon in NM (the larger side of its bounding box) */
 function polySpanNM(f){ const R=f&&f.geometry&&f.geometry.rings; if(!R||!R.length) return 0; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(const r of R) for(const [x,y] of r){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } return Math.max((x1-x0)*Math.cos((y0+y1)/2*Math.PI/180)*60,(y1-y0)*60); }
@@ -951,8 +954,20 @@ function showSpot(raw){
   if(!A.eOk) $('mapToast').insertAdjacentHTML('beforeend',' <span style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="text" id="elevQuick" inputmode="numeric" placeholder="ft MSL" style="width:90px;min-height:36px"><button class="btn ghost" id="elevGo" type="button" style="min-height:36px">Use</button></span>');
   if(!A.eOk){ const go=()=>{ const v=parseFloat($('elevQuick').value); if(!isFinite(v)) return; $('elevIn').value=Math.round(v); $('elevIn').dispatchEvent(new Event('change')); }; $('elevGo').onclick=go; $('elevQuick').addEventListener('keydown',ev=>{ if(ev.key==='Enter') go(); }); retryElev(); }
   $('dataNote').textContent=A.found.length?'FAA data here: '+A.found.join(' | ')+(A.arp?' | Primary airport '+A.arp.name+' is '+A.arp.d.toFixed(1)+' NM away.':'')+(raw.vdiag?' | '+raw.vdiag:''):(raw.err?'':'The FAA data lists no Class B, C, D or E areas at this spot, so it is Class G up to 1,200 ft AGL.');
-  renderStack(); $('launch').disabled=!A.eOk||!!raw.err; $('launch').textContent=raw.err?'Tap the spot again':'Launch the rocket';
+  { const w=$('vigWarn'); w.hidden=!raw.vUnsure; w.textContent=raw.vUnsure?'⚠ Vignette check unsure here. The game is using the FAA data ('+(A.bands.some(b=>b.loRef==='AGL'&&Math.abs(b.lo-A.e-700)<=5)?'Class E at 700 AGL':'Class E at 1,200 AGL')+'). Verify the magenta vignette on the chart; if it is wrong, copy a problem report.':''; }
+  $('reportMsg').textContent=''; renderStack(); $('launch').disabled=!A.eOk||!!raw.err; $('launch').textContent=raw.err?'Tap the spot again':'Launch the rocket';
 }
+/* one-tap problem report for the instructor: everything needed to trace a bad answer */
+function buildReport(){ const P=pick; if(!P||!P.A) return 'No spot picked yet.'; const A=P.A, raw=P.raw||{};
+  const L=['Rocketship problem report','Spot: '+P.lat.toFixed(5)+', '+P.lon.toFixed(5)+'  (link: '+(/^https?:/.test(location.protocol)?location.origin+location.pathname:'https://shaunb58.github.io/Rocketship/')+'#spot='+P.lat.toFixed(4)+','+P.lon.toFixed(4)+')','Ground elevation: '+A.e+' ft MSL'+(A.eOk?'':' (typed in)'),
+    'Stack: '+A.bands.map(b=>b.cls+' '+(b.loRef==='SFC'?'SFC':b.loRef==='AGL'?Math.round(b.lo-A.e)+' AGL':Math.round(b.lo))+'-'+(b.open?'up':b.hiRef==='AGL'?Math.round(b.hi-A.e)+' AGL':Math.round(b.hi))).join(', '),
+    'Flags: near4='+!!A.near4+' veil='+!!A.veil+' underB='+(A.underB||'-')+' cCeil='+(A.cCeil||'-')+(raw.vUnsure?' VIGNETTE-UNSURE':''),
+    $('dataNote').textContent];
+  const lg=(S.log||[]).filter(x=>x.startsWith('WRONG')); if(lg.length) L.push('Missed answers this flight:',...lg.slice(-8));
+  L.push('Device: '+navigator.userAgent.replace(/\s+/g,' ').slice(0,140),'Time: '+new Date().toISOString()); return L.join('\n'); }
+$('reportBtn').onclick=async()=>{ const t=buildReport(), m=$('reportMsg');
+  try{ await navigator.clipboard.writeText(t); m.textContent='Copied. Paste it to Claude with a screenshot of the chart.'; }
+  catch(e){ m.innerHTML='Copy this:<textarea readonly style="width:100%;height:120px;font-size:12px"></textarea>'; const ta=m.querySelector('textarea'); ta.value=t; ta.focus(); ta.select(); } };
 /* editable airspace list */
 function rowHTML(b,i,e){
   const opt=['A','B','C','D','E','G'].map(c=>'<option'+(c===b.cls?' selected':'')+'>'+c+'</option>').join('');
@@ -1446,6 +1461,8 @@ async function submit(){
   else if(r.ok){ S.ok++; S.streak++; S.best=Math.max(S.best,S.streak); S.bonus=bonusAt(tSec); S.pts=Math.round((100+S.bonus)*mult(S.streak)); S.score+=S.pts; S.per[S.round].ok++; } else { S.streak=0; }
   if(r.ok){ SFX.ping(S.streak); if(!isFirst){ if(cat==='air'){ const nx=S.segs[q.i+1]; banner('ENTERING CLASS '+nx.cls,NAMES[nx.cls]); } else banner('CHECKPOINT CLEARED',hiLab(seg,S.A.e)); } }
   S.res[S.idx]=!!r.ok;
+  { const qt=(($('qpanel').querySelector('.qtext')||{}).textContent)||'', given=[...$('qpanel').querySelectorAll('input,select')].map(el=>{ const lab=(document.querySelector('label[for="'+el.id+'"]')||{}).textContent||el.id; const v=el.tagName==='SELECT'?(el.selectedOptions[0]||{}).textContent:el.value; return lab+': '+v; }).join('; ');
+    (S.log=S.log||[]).push((r.ok?'RIGHT':'WRONG')+(second?' (2nd try)':'')+' | '+CATS[S.round].name+' Q'+(S.idx+1)+' | '+qt.trim()+' | Given: '+given+' | Expected: '+String(r.exp).replace(/<[^>]+>/g,'')); if(S.log.length>40) S.log.shift(); }
   if(r.ok&&!reduce){ const pts=second?50:S.pts, gp=G.pos||{x:W/2,y:H/2}; POP.push({x:gp.x,y:gp.y-u0()*5.5,txt:'+'+pts,life:1}); if(!second&&S.bonus>0) POP.push({x:gp.x,y:gp.y-u0()*3.9,txt:'SPEED +'+S.bonus+(S.streak>1?'  ×'+mult(S.streak).toFixed(1):''),life:1,col:'#7dffb0'}); const cols=['#ffd45e','#7dffb0','#ffffff','#ff9a62']; for(let i=0;i<46;i++){ const an=Math.random()*6.283,v=1.5+Math.random()*4.5; FP.push({x:gp.x,y:gp.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v-1.5,life:.8+Math.random()*.5,s:2+Math.random()*3,col:cols[i%4]}); } }
   S.per[S.round].n++; updScore();
   const last=S.idx===S.qs.length-1;
@@ -1502,7 +1519,7 @@ function endGame(){
 const scaleForNM=(r,lat)=>(H/2)/(r/60/Math.cos(lat*Math.PI/180)/360);
 async function launch(){
   if(S.launching) return; S.launching=true; const ar=$('arena'); ar.classList.add('xfade'); await sleep(280);
-  G.finale=false; clearInterval(G.fw);
+  G.finale=false; clearInterval(G.fw); S.log=[];
   S.A=pick.A; S.round=0; S.score=0; S.streak=0; S.best=0; S.ok=0; S.tot=0; S.per=CATS.map(()=>({ok:0,n:0})); S.done=[]; S.anim=false; playing=true; FP.length=0;
   const saved=flight?flight.saved:{cx:V.cx,cy:V.cy,s:V.s};
   ar.classList.add('playing'); $('setup').classList.add('hidden-screen'); $('screenEnd').classList.add('hidden-screen'); $('screenGame').classList.remove('hidden-screen');
