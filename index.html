@@ -57,6 +57,33 @@ h1{font-size:28px;line-height:1.1} h2{font-size:20px}
 @media(prefers-reduced-motion:reduce){.arena{transition:none}}
 .bar h1{font-size:22px}
 #keyBox{padding:12px 14px}
+/* Airspace basics */
+#learn{position:fixed;inset:0;z-index:1200;background:rgba(3,8,24,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px max(16px,env(safe-area-inset-left,0px)) 16px max(16px,env(safe-area-inset-right,0px))}
+#learn[hidden]{display:none!important}
+.lcard{width:100%;max-width:760px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border-radius:12px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.lhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 8px}
+.lclose{min-height:38px;padding:4px 12px}
+.ltabs{display:flex;gap:6px;overflow-x:auto;padding:4px 18px 10px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.ltabs button{flex:0 0 auto;font:600 13px var(--f-mono);letter-spacing:.04em;padding:7px 11px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
+.ltabs button[aria-selected=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.lbody{overflow-y:auto;padding:14px 18px 6px;line-height:1.55}
+.lbody h3{font-size:17px;margin:4px 0 10px}
+.lbody h3 .ref{font:500 11px var(--f-mono);letter-spacing:.08em;color:var(--muted);margin-left:6px}
+.lbody ol,.lbody ul{padding-left:20px;margin:0 0 12px}
+.lbody li{margin:4px 0}
+.mem{list-style:none;padding-left:0!important}
+.mem b{display:inline-grid;place-items:center;min-width:26px;height:26px;margin-right:8px;border-radius:4px;background:var(--ink);color:var(--panel);font-family:var(--f-display)}
+.sym{display:grid;gap:10px;margin-bottom:12px}
+.sym>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center}
+.sym svg{width:44px;height:44px}
+.lbody code{font:600 13px var(--f-mono);background:color-mix(in srgb,var(--line) 45%,transparent);padding:1px 5px;border-radius:3px}
+.lt{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 12px}
+.lt th,.lt td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+.lt th{font:600 11px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lt td:not(:first-child){font-family:var(--f-mono);font-weight:600;text-align:center}
+.lcred{padding:6px 18px 12px;margin:0;font-size:12px!important;color:var(--muted)}
+.xbtns{display:flex;gap:10px;flex-wrap:wrap}
+.xbtns .btn.ghost{color:#fff;border-color:rgba(160,200,255,.45)}
 #intro{position:fixed;inset:0;z-index:1000;background:#030818;color:#fff;transition:opacity .5s ease}
 #intro.out{opacity:0;pointer-events:none}
 #introCv{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -115,6 +142,11 @@ input[type=text],select{width:100%;font:16px var(--f-body);padding:11px 12px;bor
 .cat button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .cat button.done{color:var(--good);border-color:var(--good)}
 .res{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
+.tcw{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:9px 12px;border-radius:6px;background:#c62f2f;color:#fff;animation:tcw 1s steps(2,jump-none) infinite}
+.tcw b{font-family:var(--f-display);letter-spacing:.12em;font-size:15px}
+.tcw span{font-size:13px;line-height:1.4}
+@keyframes tcw{0%{background:#c62f2f}100%{background:#ff8a1f;color:#1b0b00}}
+@media(prefers-reduced-motion:reduce){.tcw{animation:none}}
 .endcard{text-align:center}
 .endcard .res{text-align:left;margin:14px 0 6px}
 .endcard .res>*{animation:rowIn .45s ease both}
@@ -176,7 +208,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
         <div><b>2</b><span>Zoom in and study the airspace around it.</span></div>
         <div><b>3</b><span>Launch, and answer five checks on the way up.</span></div>
       </div>
-      <button class="btn go" id="goMap" type="button">Pick your airport or location &rarr;</button>
+      <div class="xbtns"><button class="btn go" id="goMap" type="button">Pick your airport or location &rarr;</button><button class="btn ghost" id="basicsIntro" type="button">Airspace basics</button></div>
       <p class="fine">Built on the FAR/AIM. For study only, never for navigation.</p>
     </div>
   </div>
@@ -223,7 +255,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="addRow" type="button">Add layer</button><button class="btn ghost" id="applyRows" type="button">Apply</button></div>
       <p class="note" id="dataNote"></p>
     </details>
-    <div><button class="btn" id="launch" disabled>Launch the rocket</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="launch" disabled>Launch the rocket</button><button class="btn ghost" id="basicsMap" type="button">Airspace basics</button></div>
   </section>
 
     <details id="keyBox" class="panel">
@@ -244,6 +276,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
       <div class="cat" id="cats"></div>
       <button class="btn ghost" id="reviewBtn" style="padding:6px 12px;min-height:36px;font-size:14px">Review the chart</button>
       <button class="btn ghost" id="backMap" style="padding:6px 12px;min-height:36px;font-size:14px">Pick another spot</button>
+      <button class="btn ghost" id="basicsGame" style="padding:6px 12px;min-height:36px;font-size:14px">Basics</button>
     </div>
     <div class="prog"><i id="prog"></i></div>
     <div class="stage">
@@ -257,6 +290,71 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
   </div>
 </div>
 
+<div id="learn" role="dialog" aria-modal="true" aria-labelledby="learnTitle" hidden>
+  <div class="lcard">
+    <div class="lhead"><div><div class="tag">Before you launch</div><h2 id="learnTitle">Airspace basics</h2></div><button class="btn ghost lclose" id="learnClose" type="button" aria-label="Close">✕</button></div>
+    <div class="ltabs" role="tablist">
+      <button role="tab" data-t="air" aria-selected="true">Airspace</button><button role="tab" data-t="wx">VFR weather</button><button role="tab" data-t="spd">Speed</button><button role="tab" data-t="eqp">Equipment</button><button role="tab" data-t="ent">Entry</button><button role="tab" data-t="msa">Safe altitudes</button>
+    </div>
+    <div class="lbody">
+      <section data-p="air">
+        <h3>The classes <span class="ref">AIM 3</span></h3>
+        <ul class="mem"><li><b>A</b> Altitude: 18,000 MSL up to FL600. IFR only.</li><li><b>B</b> Big Boeing: the busiest airports.</li><li><b>C</b> Crowded: busy towered airports.</li><li><b>D</b> Dialogue: smaller towered airports.</li><li><b>E</b> Everywhere: controlled airspace that is not A, B, C or D.</li><li><b>G</b> Ground: uncontrolled, below Class E.</li></ul>
+        <h3>Reading the chart</h3>
+        <div class="sym">
+          <div><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#2f6fd6" stroke-width="4"/></svg><div><b>Class B</b> solid blue. Stacked numbers are ceiling over floor in hundreds of feet MSL: <code>100/SFC</code> means surface to 10,000. Usually rings at 10, 20 and 30 NM.</div></div>
+          <div><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#c2358f" stroke-width="4"/></svg><div><b>Class C</b> solid magenta. Same stacked numbers. Usually a 5 NM core from the surface and a 10 NM shelf from about 1,200 AGL, up to about 4,000 AGL.</div></div>
+          <div><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#2f6fd6" stroke-width="3" stroke-dasharray="7 5"/></svg><div><b>Class D</b> dashed blue, usually about 4 NM, up to about 2,500 AGL. The number in the dashed box is the ceiling: <code>30</code> means up to <i>and including</i> 3,000. <code>-79</code> means up to but <i>not including</i> 7,900.</div></div>
+          <div><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24" fill="none" stroke="#c2358f" stroke-width="3" stroke-dasharray="7 5"/></svg><div><b>Class E surface area</b> dashed magenta: Class E all the way to the surface.</div></div>
+          <div><svg viewBox="0 0 60 60"><defs><radialGradient id="vg"><stop offset=".55" stop-color="#c2358f" stop-opacity="0"/><stop offset=".9" stop-color="#c2358f" stop-opacity=".55"/><stop offset="1" stop-color="#c2358f" stop-opacity=".8"/></radialGradient></defs><circle cx="30" cy="30" r="26" fill="url(#vg)"/></svg><div><b>Magenta vignette</b>: inside the shaded side, Class E starts at <b>700 AGL</b>, so Golf goes up to 699 AGL.</div></div>
+          <div><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" rx="6" fill="none" stroke="#9aa7b4" stroke-width="2" stroke-dasharray="2 4"/></svg><div><b>No vignette</b>: Class E starts at <b>1,200 AGL</b>, with Golf below. Class E continues up to 18,000 MSL, where Class A begins.</div></div>
+        </div>
+        <p class="note"><b>Tower closed?</b> A part-time Class D is only Class D while the tower is open. When it is closed, it becomes the Class E surface area if one is charted for that airport, otherwise Class G with Class E above. Check the Chart Supplement.</p>
+      </section>
+      <section data-p="wx" hidden>
+        <h3>VFR visibility and cloud clearance <span class="ref">FAR 91.155</span></h3>
+        <p class="note">Shorthand: <code>3-152</code> = 3 SM visibility, clouds 1,000 above, 500 below, 2,000 horizontal. <code>5-111</code> = 5 SM, 1,000 above, 1,000 below, 1 SM horizontal. <code>1C</code> = 1 SM, clear of clouds.</p>
+        <table class="lt"><thead><tr><th>Where</th><th>Day</th><th>Night</th></tr></thead><tbody>
+          <tr><td>Class A</td><td colspan="2">Not applicable: IFR only</td></tr>
+          <tr><td>Class B</td><td colspan="2">3 SM, clear of clouds</td></tr>
+          <tr><td>Class C, D, and E below 10,000 MSL</td><td colspan="2">3-152</td></tr>
+          <tr><td>Class E at or above 10,000 MSL</td><td colspan="2">5-111</td></tr>
+          <tr><td>Class G above 1,200 AGL and at or above 10,000 MSL</td><td colspan="2">5-111</td></tr>
+          <tr><td>Class G above 1,200 AGL, below 10,000 MSL</td><td>1-152</td><td>3-152</td></tr>
+          <tr><td>Class G at or below 1,200 AGL (any MSL altitude)</td><td>1C</td><td>3-152</td></tr>
+        </tbody></table>
+        <p class="note">Memory aid: the 3-1-3 method. Day Golf near the ground is the only place you get 1 SM, clear of clouds.</p>
+      </section>
+      <section data-p="spd" hidden>
+        <h3>Speed limits <span class="ref">FAR 91.117</span></h3>
+        <p><b>250 knots</b> everywhere below 10,000 MSL, with these exceptions:</p>
+        <ol><li>Within <b>4 NM</b> of the primary airport of a Class C or D, <b>at or below 2,500 AGL</b>: 200 knots.</li><li>In a Class B <b>VFR corridor</b>: 200 knots.</li><li><b>Beneath a Class B shelf</b>: 200 knots.</li><li><b>Above 10,000 MSL</b>: Mach 1.</li></ol>
+      </section>
+      <section data-p="eqp" hidden>
+        <h3>Required equipment <span class="ref">FAR 91.215, 91.225, AIM 3</span></h3>
+        <table class="lt"><thead><tr><th>Where</th><th>Radio</th><th>Mode C</th><th>ADS-B Out</th></tr></thead><tbody>
+          <tr><td>In Class A</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>In Class B or C</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Above Class B or C (up to 10,000 MSL)</td><td></td><td>✓</td><td>✓</td></tr>
+          <tr><td>Within a Mode C veil (30 NM of Class B)</td><td></td><td>✓</td><td>✓</td></tr>
+          <tr><td>In Class D</td><td>✓</td><td></td><td></td></tr>
+          <tr><td>At or above 10,000 MSL, except at or below 2,500 AGL</td><td></td><td>✓</td><td>✓</td></tr>
+        </tbody></table>
+        <p class="note">Above 10,000 MSL but at or below 2,500 AGL (over high terrain), no transponder or ADS-B is required by those rules.</p>
+      </section>
+      <section data-p="ent" hidden>
+        <h3>Entry requirements <span class="ref">FAR 91.129–91.135</span></h3>
+        <ul class="mem"><li><b>A</b> IFR flight plan and ATC clearance.</li><li><b>B</b> An ATC clearance: "Cleared into the Class Bravo".</li><li><b>C</b> Two-way radio communication established: ATC replies using your call sign.</li><li><b>D</b> Two-way radio communication established, same as Class C.</li><li><b>E and G</b> Nothing required for VFR.</li></ul>
+      </section>
+      <section data-p="msa" hidden>
+        <h3>Minimum safe altitudes <span class="ref">FAR 91.119</span></h3>
+        <ol><li><b>Anywhere</b>: high enough to make an emergency landing without undue hazard to people or property on the surface.</li><li><b>Congested areas</b>: 1,000 ft above the highest obstacle within 2,000 ft horizontally.</li><li><b>Other than congested areas</b>: 500 ft above the surface. Over open water or sparsely populated areas, no closer than 500 ft to any person, vessel, vehicle or structure.</li></ol>
+        <p class="note">Not part of the game, but good to know before you go.</p>
+      </section>
+    </div>
+    <p class="fine lcred">Based on an airspace cheat sheet by Brayden Murray and Shaun Boulter. For study only.</p>
+  </div>
+</div>
 <script>
 /*RULES*/
 const FT=n=>Math.round(n).toLocaleString('en-US');
@@ -584,7 +682,7 @@ function drawTiles(){
 }
 function prefetchRing(z,xa,xb,ya,yb){ const n=1<<z; for(let y=ya-1;y<=yb+1;y++) for(let x=xa-1;x<=xb+1;x++){ if(x<0||y<0||x>=n||y>=n) continue; if(x>=xa&&x<=xb&&y>=ya&&y<=yb) continue; getTile(z,x,y); } }
 function draw(){
-  const c=cx; c.clearRect(0,0,CW,CH); c.fillStyle='#dfe4e6'; c.fillRect(0,0,CW,CH); drawTiles();
+  const c=cx; c.clearRect(0,0,CW,CH); c.fillStyle='#dfe4e6'; c.fillRect(0,0,CW,CH); drawTiles(); drawHL(c);
   if(pick&&(!flight||review)){ const [x,y]=toPx(pick.lon,pick.lat); c.save(); c.translate(x,y);
     for(const [col,lw] of [['#ffffff',5],['#e4572e',2.5]]){ c.lineWidth=lw; c.strokeStyle=col; c.beginPath(); c.arc(0,0,11,0,7); c.stroke(); c.beginPath(); c.moveTo(-18,0);c.lineTo(-6,0);c.moveTo(18,0);c.lineTo(6,0);c.moveTo(0,-18);c.lineTo(0,-6);c.moveTo(0,18);c.lineTo(0,6); c.stroke(); }
     c.fillStyle='#e4572e'; c.beginPath(); c.arc(0,0,2.5,0,7); c.fill(); c.restore(); }
@@ -724,24 +822,33 @@ function computeA(lat,lon,e,raw){
   let shelf=null;
   for(const f of raw.pt){ const v=toVol(f.attributes||{},e); if(!v) continue;
     /* the data says 700 AGL but the chart shows no magenta vignette along this area's edge: use 1,200 AGL like the chart */
-    if(f.__vig===false&&v.cls==='E'&&v.loRef==='AGL'&&Math.abs(v.lo-e-700)<=5){ v.lo=e+1200; v.noVig=true; }
-    vols.push(v);
+    if(v.cls==='E'&&v.loRef==='AGL'&&Math.abs(v.lo-e-700)<=5&&polySpanNM(f)>BIG_E5_NM){ v.lo=e+1200; v.bigArea=true; }
+    else if(f.__vig===false&&v.cls==='E'&&v.loRef==='AGL'&&Math.abs(v.lo-e-700)<=5){ v.lo=e+1200; v.noVig=true; }
+    f.__vol=v; vols.push(v);
     A.names.push(v.cls+':'+String(v.name||'').toUpperCase().trim());
-    A.found.push('Class '+v.cls+(v.name?' · '+v.name:'')+(v.noVig?' (data said 700 AGL, but the chart shows no magenta vignette here, so 1,200 AGL)':'')+' · '+(v.loRef==='SFC'?'SFC':(v.loRef==='AGL'?Math.round(v.lo-e)+' AGL':v.lo))+' to '+(v.hiRef==='AGL'?Math.round(v.hi-e)+' AGL':v.hi));
+    A.found.push('Class '+v.cls+(v.name?' · '+v.name:'')+(v.noVig?' (data said 700 AGL, but the chart shows no magenta vignette here, so 1,200 AGL)':'')+(v.bigArea?' (a large regional area with no magenta vignette, so 1,200 AGL)':'')+' · '+(v.loRef==='SFC'?'SFC':(v.loRef==='AGL'?Math.round(v.lo-e)+' AGL':v.lo))+' to '+(v.hiRef==='AGL'?Math.round(v.hi-e)+' AGL':v.hi));
     if(v.cls==='B'){ if(v.loRef==='SFC') A.inB=true; else shelf=shelf==null?v.lo:Math.min(shelf,v.lo); }
     if(v.cls==='C') A.cCeil=Math.max(A.cCeil||0,v.hi);
     if((v.cls==='C'||v.cls==='D')&&v.loRef==='SFC'&&f.geometry&&f.geometry.rings){
       const at=f.attributes||{}, an=nmN(at.NAME), aid=String(gk(at,'IDENT')||gk(at,'ICAO_ID')||'').toUpperCase().replace(/^K/,'');
       let hit=null; for(const q of (raw.apt||[])){ const qa=q.attributes||{}, qn=nmN(qa.NAME), qid=String(qa.IDENT||qa.ICAO_ID||'').toUpperCase().replace(/^K/,''); if(!q.geometry) continue;
         if((aid&&qid&&aid===qid)||(an&&qn&&(an===qn||an.startsWith(qn)||qn.startsWith(an)))){ const d=nmDist(lat,lon,q.geometry.y,q.geometry.x); if(!hit||d<hit.d) hit={d,name:qa.NAME||qid}; } }
-      if(hit){ A.arp=hit; if(hit.d<=4) A.near4=true; }
-      else { const c=ringCentroid(f.geometry.rings); if(c&&nmDist(lat,lon,c[1],c[0])<=4) A.near4=true; } } }
+      if(hit){ A.arp=hit; if(hit.d<=4){ A.near4=true; if(v.cls==='C') A.near4C=true; } }
+      else { const c=ringCentroid(f.geometry.rings); if(c&&nmDist(lat,lon,c[1],c[0])<=4){ A.near4=true; if(v.cls==='C') A.near4C=true; } } } }
   if(A.inB||shelf!=null) A.veil=true;
   for(const f of raw.veil){ const v=toVol(f.attributes||{},e); if(v&&v.loRef==='SFC'&&f.geometry&&f.geometry.rings){ const c=ringCentroid(f.geometry.rings); if(c&&nmDist(lat,lon,c[1],c[0])<=30.5) A.veil=true; } }
   for(const ap of REAL){ if(ap.cls==='B'&&nmDist(lat,lon,ap.lat,ap.lon)<=30) A.veil=true; }
   A.underB=A.inB?null:shelf;
   vols.push({cls:'E',lo:e+1200,loRef:'AGL',hi:18000,hiRef:'MSL'},{cls:'A',lo:18000,loRef:'MSL',hi:60000,hiRef:'MSL'},{cls:'E',lo:60000,loRef:'MSL',hi:70000,hiRef:'MSL'});
-  A.bands=buildStack(vols,e); return A;
+  A.bands=buildStack(vols,e);
+  /* Tower closed: only when the FAA data shows, at this very spot, a Class E surface area (E2) for the same airport as the Class D.
+     Then the after-hours airspace is certain: the Class D drops away and Class E reaches the surface. Anything less clear: no tower-closed version. */
+  const dF=raw.pt.filter(f=>f.__vol&&f.__vol.cls==='D'&&f.__vol.loRef==='SFC'), isE2=f=>/CLASS[_ ]E2\b/.test((String(gk(f.attributes||{},'LOCAL_TYPE')||'')+' '+String(gk(f.attributes||{},'NAME')||'')).toUpperCase());
+  const e2F=raw.pt.filter(f=>f.__vol&&f.__vol.cls==='E'&&f.__vol.loRef==='SFC'&&isE2(f));
+  if(dF.length&&e2F.length&&dF.every(d=>{ const dn=nmN((d.attributes||{}).NAME); return dn&&e2F.some(x=>nmN((x.attributes||{}).NAME)===dn); })){
+    const dv=new Set(dF.map(f=>f.__vol)); A.closed={bands:buildStack(vols.filter(v=>!dv.has(v)),e),near4:!!A.near4C,e2:String((e2F[0].attributes||{}).NAME||'')};
+    A.found.push('Tower-closed version: '+A.closed.e2+' takes over at the surface'); }
+  return A;
 }
 /* ---------- Checking the chart itself for a magenta vignette ----------
    The FAA data does not always say whether a Class E5 area starts at 700 or 1,200 ft AGL. On the chart, a 700 ft AGL area
@@ -800,7 +907,7 @@ async function rayVote(lat,lon){
   rayVote.last={vin,vout};
   if((vout>=2&&vin===0)||(vout>=4&&vout>=2*vin)) return 'out'; if((vin>=2&&vout===0)||(vin>=4&&vin>=2*vout)) return 'in'; return null; }
 async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[]; VDIAG.ok=0; VDIAG.fail=0; rayVote.last=null; raw.vdiag=null;
-  for(const f of raw.pt){ const v=toVol(f.attributes||{},e); if(!v||v.cls!=='E'||v.loRef!=='AGL'||Math.abs(v.lo-e-700)>5||!f.geometry||!f.geometry.rings) continue;
+  for(const f of raw.pt){ const v=toVol(f.attributes||{},e); if(!v||v.cls!=='E'||v.loRef!=='AGL'||Math.abs(v.lo-e-700)>5||!f.geometry||!f.geometry.rings||polySpanNM(f)>BIG_E5_NM) continue;
     f.__vig=null; jobs.push(vignetteCheck(f.geometry.rings,(f.geometry.rings[0][0]||[0,40])[1]).then(r=>{ f.__vig=r; }).catch(()=>{ f.__vig=null; })); }
   if(!jobs.length) return;
   let ray=null; jobs.push(rayVote(lat,lon).then(r=>{ ray=r; }).catch(()=>{}));
@@ -809,6 +916,12 @@ async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[]; VDI
   const edge=raw.pt.filter(f=>'__vig' in f).map(f=>f.__vig);
   raw.vdiag='Chart check: tiles read '+VDIAG.ok+(VDIAG.fail?', failed '+VDIAG.fail:'')+'; edge walk '+(edge.map(v=>v===true?'vignette':v===false?'none':'unsure').join('/')||'-')+'; looking outward '+(rayVote.last?rayVote.last.vin+' in, '+rayVote.last.vout+' out':'no result')+'.';
   for(const f of raw.pt){ if(!('__vig' in f)) continue; if(ray==='out') f.__vig=false; else if(ray==='in') f.__vig=true; f.__ray=ray; } }
+/* size of an airspace polygon in NM (the larger side of its bounding box) */
+function polySpanNM(f){ const R=f&&f.geometry&&f.geometry.rings; if(!R||!R.length) return 0; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const r of R) for(const [x,y] of r){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } return Math.max((x1-x0)*Math.cos((y0+y1)/2*Math.PI/180)*60,(y1-y0)*60); }
+/* a real 700 ft AGL area (magenta vignette) surrounds an airport and is a few dozen miles across at most;
+   huge regional E5 areas (like "TEXAS CLASS E5") are not shown with a vignette, so they start at 1,200 ft AGL */
+const BIG_E5_NM=100;
 let tapSeq=0;
 /* if the elevation lookup failed, keep trying quietly in the background for this spot */
 async function retryElev(){ const my=tapSeq, P=pick; for(const wait of [1500,4000,8000]){ await new Promise(r=>setTimeout(r,wait)); if(my!==tapSeq||pick!==P||!P.raw||P.A.eOk) return;
@@ -1041,6 +1154,8 @@ function drawFlight(){
   c.textBaseline='alphabetic'; c.textAlign='left'; c.fillStyle='#8fb0e0'; c.font='500 10px '+mono; c.fillText('ALTITUDE · MSL',24,29);
   c.fillStyle='#fff'; c.font='700 '+(narrow?22:28)+'px '+disp; c.fillText(big,24,56); if(alt<60000){ const tw=c.measureText(big).width; c.fillStyle='#8fb0e0'; c.font='500 11px '+mono; c.fillText('FT',24+tw+6,56); }
   if(b){ /* only name the airspace once it has been answered, so the HUD never gives the answer away */ if(b.show){ c.fillStyle=css('--'+b.cls); c.beginPath(); c.arc(30,77,6,0,7); c.fill(); c.fillStyle='#fff'; c.font='600 12px '+mono; c.fillText('CLASS '+b.cls+' · '+NAMES[b.cls].toUpperCase(),42,81); } else { c.strokeStyle='#8fb0e0'; c.lineWidth=1.5; c.beginPath(); c.arc(30,77,5.5,0,7); c.stroke(); c.fillStyle='#8fb0e0'; c.font='600 12px '+mono; c.fillText('CLASS ?',42,81); } }
+  /* flashing tower-closed warning under the altitude box */
+  if(S.A&&S.A.towerClosed&&!G.finale){ const on=reduce||Math.floor(now/450)%2===0, ty=12+hh+8; rr(12,ty,hw,28,7); c.fillStyle=on?'#c62f2f':'#ff8a1f'; c.fill(); c.fillStyle=on?'#fff':'#1b0b00'; c.font='700 '+(narrow?12:13)+'px '+disp; c.textAlign='left'; c.fillText('⚠ TOWER CLOSED',22,ty+19); }
   const sw=narrow?108:136, sx=W-12-sw; rr(sx,12,sw,56,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle='rgba(255,212,94,.7)'; c.stroke();
   c.textAlign='right'; c.fillStyle='#d9c27a'; c.font='500 10px '+mono; c.fillText('SCORE',sx+sw-12,29); c.fillStyle='#ffd45e'; c.font='700 '+(narrow?22:28)+'px '+disp; c.fillText(FT(Math.round(G.ds)),sx+sw-12,56);
   if(S.t0&&!G.finale&&S.qs&&S.qs.length){ const t=qSecs(), bn=bonusAt(t), tw2=narrow?142:130, tx=Math.round(W/2-tw2/2), ty=narrow?H-56:12; if(narrow||(tx>12+hw+8&&tx+tw2<sx-8)){ rr(tx,ty,tw2,44,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle=bn>0?'rgba(125,255,176,.7)':'rgba(143,176,224,.5)'; c.stroke(); c.textAlign='center'; c.fillStyle='#fff'; c.font='700 '+(narrow?18:22)+'px '+disp; c.fillText(fmtT(t),tx+tw2/2,ty+28); c.fillStyle=bn>0?'#7dffb0':'#8fb0e0'; c.font='500 10px '+mono; c.fillText(bn>0?'SPEED BONUS +'+bn:'TAKE YOUR TIME',tx+tw2/2,ty+40); } }
@@ -1134,7 +1249,7 @@ function buildQs(){
 function startRound(){
   S.night=Math.random()<.5; buildQs();
   G.e=S.A.e; G.bands=S.raw.map(b=>({...b,show:false,showHi:false})); G.rocket={alt:G.e,vis:true,moving:false}; G.parts=[];
-  renderCats(); showQ(); banner('STAGE '+(S.round+1),CATS[S.round].name.slice(4)+(S.lastClear?'  ·  previous stage '+S.lastClear:'')); S.lastClear='';
+  renderCats(); showQ(); if(S.A.towerClosed){ banner('TOWER CLOSED','The Class D is not in effect'); SFX.buzz(); setTimeout(()=>{ if(G.active) banner('STAGE '+(S.round+1),CATS[S.round].name.slice(4)); },2600); } else banner('STAGE '+(S.round+1),CATS[S.round].name.slice(4)+(S.lastClear?'  ·  previous stage '+S.lastClear:'')); S.lastClear='';
 }
 function renderCats(){ $('cats').innerHTML=CATS.map((c,i)=>'<button type="button" data-i="'+i+'" class="'+(i===S.round?'on':(S.done[i]?'done':''))+'"'+(i===S.round?' aria-current="step"':'')+' title="Fly this category again">'+c.name+'</button>').join(''); }
 function goCat(i){ if(!G.active||S.anim) return; const o=S.per[i]; S.ok-=o.ok; S.tot-=o.n; S.per[i]={ok:0,n:0}; S.done[i]=false; S.round=i; FP.length=0; startRound(); if(innerWidth<900) $('left').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); }
@@ -1149,16 +1264,51 @@ function segText(seg,e){ return 'Class '+seg.cls+', '+(seg.loRef==='SFC'?'from t
 const shuf=a=>{ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 const SEL=(id,label,opts)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'"><option value="">Choose…</option>'+opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div>';
 
-function showQ(){
+/* ---------- After a miss: show what decides the answer on the chart ---------- */
+let HL=null;
+function chartTarget(q){
+  const A=S.A, e=A.e, isAir=CATS[S.round].id==='air', run=S.segs[q.i], nx=S.segs[q.i+1];
+  const seg=isAir?run:((q.first?run:nx).rep||run), feats=(pick&&pick.raw&&pick.raw.pt)||[];
+  const near=(a,b)=>Math.abs(a-b)<=60, hits=[];
+  if(q.first||q.kind==='surface'){ for(const f of feats){ const v=f.__vol; if(v&&v.cls===seg.cls&&(v.loRef==='SFC'||v.lo<=e+50)&&f.geometry&&f.geometry.rings) hits.push(f); } }
+  else { const lowCls=isAir?run.cls:S.raw[run.segIdx[run.segIdx.length-1]].cls, upCls=isAir?nx.cls:S.raw[nx.segIdx[0]].cls, bh=run.hi;
+    for(const f of feats){ const v=f.__vol; if(!v||!f.geometry||!f.geometry.rings) continue;
+      if(lowCls===upCls) continue;
+      if((v.cls===upCls&&near(v.lo,bh))||(v.cls===lowCls&&near(v.hi,bh))) hits.push(f); } }
+  if(hits.length){ const f=hits[0], v=f.__vol; const lab=(v.name&&/CLASS/i.test(v.name)?v.name:'Class '+v.cls+(v.name?' · '+v.name:''))+': '+(v.loRef==='SFC'?'surface':(v.loRef==='AGL'?Math.round(v.lo-e)+' AGL':FT(v.lo)+' MSL'))+' to '+(v.hiRef==='AGL'?Math.round(v.hi-e)+' AGL':FT(v.hi)+' MSL');
+    return {rings:f.geometry.rings,label:lab}; }
+  const b=(q.first||q.kind==='surface')?null:run.hi; if(b===null) return null;
+  if(Math.abs(b-(e+1200))<=5) return {note:'This change is not a line on the chart. With no magenta vignette at your spot, Class E starts at 1,200 ft AGL.'};
+  if(Math.abs(b-18000)<=5) return {note:'This change is not drawn on the chart: Class A starts at 18,000 ft MSL everywhere.'};
+  if(Math.abs(b-10000)<=5) return {note:'This change comes from a rule, not a line on the chart: 10,000 ft MSL.'};
+  if(Math.abs(b-(e+2500))<=5) return {note:'This change comes from a rule, not a line on the chart: 2,500 ft above the ground near the Class C or D airport.'};
+  return null; }
+function chartHelpHTML(q){ const t=chartTarget(q); if(!t) return ''; HL=null;
+  if(t.rings){ showQ._t=t; return '<div style="margin-top:10px"><button class="btn ghost" id="showChart" type="button" style="min-height:36px;padding:6px 12px;font-size:14px">Show me on the chart</button></div>'; }
+  return '<div class="why"><b>On the chart:</b> '+t.note+'</div>'; }
+async function showOnChart(q){ const t=showQ._t; if(!t||!t.rings) return; HL=t;
+  if(!review) $('reviewBtn').onclick();
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; const add=(lo,la)=>{ const X=wxf(lo),Y=wyf(la); x0=Math.min(x0,X); x1=Math.max(x1,X); y0=Math.min(y0,Y); y1=Math.max(y1,Y); };
+  for(const r of t.rings) for(const [lo,la] of r) add(lo,la); add(pick.lon,pick.lat);
+  V.s=Math.max(V.min,Math.min(V.max,Math.min(W/((x1-x0)*1.25||1e-9),H/((y1-y0)*1.25||1e-9)))); V.cx=(x0+x1)/2; V.cy=(y0+y1)/2; clampView(); draw(); updStatus();
+  await toChart(); }
+function drawHL(c){ if(!HL||!HL.rings||(flight&&!review)) return; c.save();
+  c.beginPath(); for(const r of HL.rings){ r.forEach(([lo,la],i)=>{ const [x,y]=toPx(lo,la); i?c.lineTo(x,y):c.moveTo(x,y); }); c.closePath(); }
+  c.fillStyle='rgba(228,87,46,.13)'; c.fill('evenodd'); c.lineJoin='round'; c.lineWidth=7; c.strokeStyle='rgba(255,255,255,.95)'; c.stroke(); c.lineWidth=3.5; c.strokeStyle='#e4572e'; c.stroke();
+  let top=1e9, tx=0; for(const r of HL.rings) for(const [lo,la] of r){ const [x,y]=toPx(lo,la); if(y<top){ top=y; tx=x; } }
+  c.font='700 13px '+getComputedStyle(document.body).getPropertyValue('--f-display'); const w=c.measureText(HL.label).width+16, lx=Math.max(6,Math.min(W-w-6,tx-w/2)), ly=Math.max(6,top-34);
+  c.fillStyle='#e4572e'; c.beginPath(); c.roundRect?c.roundRect(lx,ly,w,26,5):c.rect(lx,ly,w,26); c.fill(); c.fillStyle='#fff'; c.textBaseline='middle'; c.fillText(HL.label,lx+8,ly+13); c.restore(); }
+function showQ(){ HL=null;
   S.busy=false; const q=S.qs[S.idx], cat=CATS[S.round], A=S.A, e=A.e, run=S.segs[q.i], seg=run;
   $('prog').style.width=(S.idx/S.qs.length*100)+'%'; G.rocket.vis=true; G.rocket.alt=run.lo; G.rocket.lit=!(q.kind==='surface'||q.first);
   S.tried=0; S.t0=performance.now(); S.tEnd=0;
   /* the tower note only belongs where a Class C or D area is part of the question */
   const involved=[run].concat(q.first?[]:[S.segs[q.i+1]]).filter(Boolean), tower=involved.some(r=>r.segIdx.some(i=>{ const c=S.raw[i].cls; return c==='C'||c==='D'; }));
-  const pips='<div class="pips" aria-hidden="true">'+S.qs.map((_,i)=>'<span class="pip '+(i<S.idx?(S.res[i]?'ok':'no'):(i===S.idx?'cur':''))+'"></span>').join('')+'</div>', head='<div class="tag">'+cat.name.slice(4)+' · question '+(S.idx+1)+' of '+S.qs.length+'</div>'+pips; let body='', text='';
+  const tcw=S.A.towerClosed?'<div class="tcw" role="alert"><b>⚠ TOWER CLOSED</b><span>The control tower is closed, so the Class D is not in effect. Answer for the airspace as it is right now.</span></div>':'';
+  const pips='<div class="pips" aria-hidden="true">'+S.qs.map((_,i)=>'<span class="pip '+(i<S.idx?(S.res[i]?'ok':'no'):(i===S.idx?'cur':''))+'"></span>').join('')+'</div>', head=tcw+'<div class="tag">'+cat.name.slice(4)+' · question '+(S.idx+1)+' of '+S.qs.length+'</div>'+pips; let body='', text='';
   const first=!!q.first, when=cat.id==='vfr'?(S.night?'Night. ':'Day. '):'', tw=(tower&&cat.id!=='air')?' Assume the control tower is operating.':'';
   const altF='<div class="field"><label for="f_alt">Altitude where it changes</label><input type="text" id="f_alt" autocomplete="off" placeholder="e.g. 10,000 MSL"></div><p class="note" style="margin:0">Answer in MSL, the way the chart shows it. Use AGL only where the rule is measured above the ground.</p>';
-  if(q.kind==='surface'){ text='The rocket is on the pad at your crosshair. Read the chart: which airspace is at the surface here?';
+  if(q.kind==='surface'){ text=S.A.towerClosed?'The rocket is on the pad at your crosshair, and the tower here is closed for the night. Which airspace is at the surface now?':'The rocket is on the pad at your crosshair. Read the chart: which airspace is at the surface here?';
     body='<div class="field"><label for="f_cls">Airspace</label><input type="text" id="f_cls" autocomplete="off" placeholder="e.g. Charlie or Class C"></div>'; }
   else if(q.kind==='change'){ text='Climbing through Class '+seg.cls+'. At what altitude does it change, and what does it change to?';
     body='<div class="row2"><div class="field"><label for="f_alt">Altitude</label><input type="text" id="f_alt" autocomplete="off" placeholder="e.g. 10,000 MSL or FL180"></div><div class="field"><label for="f_cls">Changes to</label><input type="text" id="f_cls" autocomplete="off" placeholder="e.g. Echo"></div></div><p class="note" style="margin:0">Answer in MSL, the way the chart shows it. For a floor measured above the ground, such as 700 or 1,200, say AGL.</p>'; }
@@ -1179,13 +1329,14 @@ function showQ(){
 }
 const cloudText=r=>r.vis==='na'?'VFR not allowed (IFR only)':({'1':'1 SM','3':'3 SM','5':'5 SM'}[r.vis])+' visibility, '+({clear:'clear of clouds',std:'1,000 above, 500 below, 2,000 ft horizontal',hi:'1,000 above, 1,000 below, 1 SM horizontal'}[r.cc]);
 function grade(q){
-  const cat=CATS[S.round].id; if(cat==='air') return gradeBase(q);
+  const cat=CATS[S.round].id; if(cat==='air') return closedNote(q,gradeBase(q));
   const e=S.A.e, run=S.segs[q.i]; let altPart=null;
   if(!q.first){ const v=$('f_alt').value.trim(); if(!v) return null; altPart=altOk(v,run,e,(S.segs[q.i+1]||{}).cls); }
   const r=gradeBase(q); if(!r) return null;
   if(altPart!==null){ const was=r.ok; r.ok=was&&altPart; r.exp=hiLab(run,e)+' → '+r.exp; r.part=(altPart?'':(deltaTopSlip(run)?deltaTopMsg()+' ':'Altitude missed. '))+(was?'':'The new requirement missed.'); }
-  return r;
+  return closedNote(q,r);
 }
+function closedNote(q,r){ if(r&&S.A.towerClosed&&(q.first||q.kind==='surface')) r.why='Tower closed: the Class D is only in effect while the tower is open. With it closed, the Class E surface area (the dashed magenta line) takes over from the surface. '+r.why; return r; }
 function gradeBase(q){
   const A=S.A, e=A.e, run=S.segs[q.i], nx=S.segs[q.i+1], isAir=CATS[S.round].id==='air';
   const seg=isAir?run:((q.first?run:nx).rep);
@@ -1294,8 +1445,8 @@ async function submit(){
   if(r.ok&&!reduce){ const pts=second?50:S.pts, gp=G.pos||{x:W/2,y:H/2}; POP.push({x:gp.x,y:gp.y-u0()*5.5,txt:'+'+pts,life:1}); if(!second&&S.bonus>0) POP.push({x:gp.x,y:gp.y-u0()*3.9,txt:'SPEED +'+S.bonus+(S.streak>1?'  ×'+mult(S.streak).toFixed(1):''),life:1,col:'#7dffb0'}); const cols=['#ffd45e','#7dffb0','#ffffff','#ff9a62']; for(let i=0;i<46;i++){ const an=Math.random()*6.283,v=1.5+Math.random()*4.5; FP.push({x:gp.x,y:gp.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v-1.5,life:.8+Math.random()*.5,s:2+Math.random()*3,col:cols[i%4]}); } }
   S.per[S.round].n++; updScore();
   const last=S.idx===S.qs.length-1;
-  $('qpanel').insertAdjacentHTML('beforeend','<div class="fb '+(r.ok?'ok':'no')+'"><b>'+(r.ok?'Correct':'Boom. Not quite.')+'</b><div>'+(r.ok?r.exp:'Answer: <b style="font-size:15px">'+r.exp+'</b>')+'</div>'+(r.part&&!r.ok?'<div class="why">'+r.part+'</div>':'')+'<div class="why">'+r.why+'</div></div><div><button class="btn" id="next">'+(last?(S.round===4?'See results':'Next category'):'Next')+'</button></div>');
-  $('submit').parentElement.remove(); $('next').focus({preventScroll:true});
+  $('qpanel').insertAdjacentHTML('beforeend','<div class="fb '+(r.ok?'ok':'no')+'"><b>'+(r.ok?'Correct':'Boom. Not quite.')+'</b><div>'+(r.ok?r.exp:'Answer: <b style="font-size:15px">'+r.exp+'</b>')+'</div>'+(r.part&&!r.ok?'<div class="why">'+r.part+'</div>':'')+'<div class="why">'+r.why+'</div>'+(r.ok?'':chartHelpHTML(q))+'</div><div><button class="btn" id="next">'+(last?(S.round===4?'See results':'Next category'):'Next')+'</button></div>');
+  $('submit').parentElement.remove(); $('next').focus({preventScroll:true}); if($('showChart')) $('showChart').onclick=()=>showOnChart(q);
   if(innerWidth<900){ const mi=S.idx, mr=S.round; setTimeout(()=>{ if(S.idx!==mi||S.round!==mr||!G.active) return; const fbs=$('qpanel').querySelectorAll('.fb.ok,.fb.no'); if(fbs.length) fbs[fbs.length-1].scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); },reduce?0:1500); }
   $('next').onclick=()=>{ if(!last){S.idx++; showQ();} else { S.done[S.round]=true; SFX.fanfare(); S.lastClear=starsFor(S.round); if(S.round<4){S.round++; startRound();} else endGame(); } };
 }
@@ -1347,7 +1498,9 @@ function endGame(){
 const scaleForNM=(r,lat)=>(H/2)/(r/60/Math.cos(lat*Math.PI/180)/360);
 async function launch(){
   if(S.launching) return; S.launching=true; const ar=$('arena'); ar.classList.add('xfade'); await sleep(280);
-  G.finale=false; clearInterval(G.fw); S.A=pick.A; S.round=0; S.score=0; S.streak=0; S.best=0; S.ok=0; S.tot=0; S.per=CATS.map(()=>({ok:0,n:0})); S.done=[]; S.anim=false; playing=true; FP.length=0;
+  G.finale=false; clearInterval(G.fw);
+  /* like day and night, a tower-closed flight comes up at random, but only where the data makes the answer certain */
+  S.A=(pick.A.closed&&Math.random()<.4)?Object.assign({},pick.A,{bands:pick.A.closed.bands,near4:pick.A.closed.near4,towerClosed:true}):pick.A; S.round=0; S.score=0; S.streak=0; S.best=0; S.ok=0; S.tot=0; S.per=CATS.map(()=>({ok:0,n:0})); S.done=[]; S.anim=false; playing=true; FP.length=0;
   const saved=flight?flight.saved:{cx:V.cx,cy:V.cy,s:V.s};
   ar.classList.add('playing'); $('setup').classList.add('hidden-screen'); $('screenEnd').classList.add('hidden-screen'); $('screenGame').classList.remove('hidden-screen');
   sizeChart(); sizeGauge();
@@ -1367,6 +1520,7 @@ async function toMap(){
 $('launch').onclick=()=>{ if(pick&&pick.A) launch(); };
 $('backMap').onclick=toMap;
 $('reviewBtn').onclick=()=>{ if(!flight) return; review=!review; $('arena').classList.toggle('review',review); $('reviewBtn').textContent=review?'Back to the rocket':'Review the chart';
+  if(!review) HL=null;
   if(review){ box.style.background=''; G.bgs=''; fx.clearRect(0,0,W,H); V.s=flight.s0; V.cx=flight.cx; V.cy=flight.cy; sizeChart(); updStatus(); } else { sizeChart(); } };
 addEventListener('resize',()=>{ sizeChart(); if(playing){ sizeGauge(); if(flight) flight.sTop=Math.max(V.min,flight.s0/2.4); } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ _cc.clear(); draw(); });
@@ -1376,6 +1530,16 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
 (function(){ const m=location.hash.match(/spot=(-?\d+\.?\d*),(-?\d+\.?\d*)/); if(!m) return; const lat=+m[1], lon=+m[2]; if(!(lat>=24&&lat<=50&&lon>=-126&&lon<=-65)) return;
   const b=location.hash.match(/beat=(\d+)/); if(b){ S.chal=+b[1]; const c=$('challenge'); c.hidden=false; c.textContent='A friend challenged you: beat '+S.chal+' points from this spot.'; }
   V.s=Math.min(V.max,Math.max(V.min,scaleForNM(30,lat))); V.cx=wxf(lon); V.cy=wyf(lat); sizeChart(); draw(); pickSpot(lat,lon); })();
+/* ---------- Airspace basics ---------- */
+(function(){ const L=$('learn'); let back=null;
+  const show=t=>{ L.querySelectorAll('.ltabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t))); L.querySelectorAll('.lbody section').forEach(s=>s.hidden=s.dataset.p!==t); L.querySelector('.lbody').scrollTop=0; };
+  const open=ev=>{ back=document.activeElement; L.hidden=false; $('learnClose').focus(); if(ev) ev.stopPropagation(); };
+  const close=()=>{ L.hidden=true; if(back&&back.focus) back.focus({preventScroll:true}); };
+  L.querySelector('.ltabs').addEventListener('click',ev=>{ const b=ev.target.closest('button[data-t]'); if(b) show(b.dataset.t); });
+  L.addEventListener('click',ev=>{ if(ev.target===L) close(); }); $('learnClose').onclick=close;
+  addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&!L.hidden) close(); });
+  ['basicsIntro','basicsMap','basicsGame'].forEach(id=>{ const b=$(id); if(b) b.addEventListener('click',open); });
+})();
 /* ---------- Welcome screens ---------- */
 (function(){
   const intro=$('intro'), cvI=$('introCv'), ic=cvI.getContext('2d'); let w=0,h=0,on=true,pane=0;
