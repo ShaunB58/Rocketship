@@ -1340,7 +1340,7 @@ function grade(q){
   if(altPart!==null){ const was=r.ok; r.ok=was&&altPart; r.exp=hiLab(run,e)+' → '+r.exp; r.part=(altPart?'':(deltaTopSlip(run)?deltaTopMsg()+' ':'Altitude missed. '))+(was?'':'The new requirement missed.'); }
   return closedNote(q,r);
 }
-function closedNote(q,r){ if(r&&S.A.towerClosed&&(q.first||q.kind==='surface')) r.why='Tower closed: the Class D is only in effect while the tower is open. The chart note "See NOTAMs/Supplement for Class D eff hrs" sends you to the Chart Supplement, which lists this airport\'s airspace as "CLASS D (tower hours); other times CLASS E." So with the tower closed, the same dashed boundary becomes a Class E surface area, and Class E reaches the ground.'; return r; }
+function closedNote(q,r){ if(r&&CATS[S.round].id==='air'&&(q.first||q.kind==='surface')&&S.segs[q.i]&&S.segs[q.i].cls==='D') r.why+=' Note: many control towers close at night, and the airspace changes when they do. Look for "See NOTAMs/Supplement for Class D eff hrs" on the chart and check the Chart Supplement for what it becomes.'; return r; }
 function gradeBase(q){
   const A=S.A, e=A.e, run=S.segs[q.i], nx=S.segs[q.i+1], isAir=CATS[S.round].id==='air';
   const seg=isAir?run:((q.first?run:nx).rep);
@@ -1503,8 +1503,7 @@ const scaleForNM=(r,lat)=>(H/2)/(r/60/Math.cos(lat*Math.PI/180)/360);
 async function launch(){
   if(S.launching) return; S.launching=true; const ar=$('arena'); ar.classList.add('xfade'); await sleep(280);
   G.finale=false; clearInterval(G.fw);
-  /* like day and night, a tower-closed flight comes up at random, but only where the data makes the answer certain */
-  S.A=(pick.A.closed&&Math.random()<.4)?Object.assign({},pick.A,{bands:pick.A.closed.bands,near4:pick.A.closed.near4,towerClosed:true}):pick.A; S.round=0; S.score=0; S.streak=0; S.best=0; S.ok=0; S.tot=0; S.per=CATS.map(()=>({ok:0,n:0})); S.done=[]; S.anim=false; playing=true; FP.length=0;
+  S.A=pick.A; S.round=0; S.score=0; S.streak=0; S.best=0; S.ok=0; S.tot=0; S.per=CATS.map(()=>({ok:0,n:0})); S.done=[]; S.anim=false; playing=true; FP.length=0;
   const saved=flight?flight.saved:{cx:V.cx,cy:V.cy,s:V.s};
   ar.classList.add('playing'); $('setup').classList.add('hidden-screen'); $('screenEnd').classList.add('hidden-screen'); $('screenGame').classList.remove('hidden-screen');
   sizeChart(); sizeGauge();
