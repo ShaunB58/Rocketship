@@ -63,7 +63,7 @@ h1{font-size:28px;line-height:1.1} h2{font-size:20px}
 .lcard{width:100%;max-width:760px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border-radius:12px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
 .lhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 8px}
 .lclose{min-height:38px;padding:4px 12px}
-.ltabs{display:flex;gap:6px;overflow-x:auto;padding:4px 18px 10px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.ltabs{display:flex;flex-wrap:wrap;gap:6px;padding:4px 18px 10px;border-bottom:1px solid var(--line)}
 .ltabs button{flex:0 0 auto;font:600 13px var(--f-mono);letter-spacing:.04em;padding:7px 11px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
 .ltabs button[aria-selected=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .lbody{overflow-y:auto;padding:14px 18px 6px;line-height:1.55}
@@ -352,7 +352,6 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
         <p class="note">Not part of the game, but good to know before you go.</p>
       </section>
     </div>
-    <p class="fine lcred">Based on an airspace cheat sheet by Brayden Murray and Shaun Boulter. For study only.</p>
   </div>
 </div>
 <script>
@@ -543,8 +542,12 @@ function buildStack(vols,e){
   bands[bands.length-1].open=true;
   let ch=true;
   while(ch){ ch=false;
-    for(let i=1;i<bands.length-1;i++){ if(bands[i].hi-bands[i].lo<250){
-      if(PREC[bands[i-1].cls]>=PREC[bands[i+1].cls]){bands[i-1].hi=bands[i].hi;bands[i-1].hiRef=bands[i].hiRef;} else {bands[i+1].lo=bands[i].lo;bands[i+1].loRef=bands[i].loRef;}
+    for(let i=1;i<bands.length-1;i++){ if(bands[i].hi-bands[i].lo<40){ /* only rounding slivers; a real thin layer (e.g. E between 1,200 AGL and a 6,000 ft Bravo floor) stays */
+      /* keep the charted MSL edge (what the student reads), and remember the other edge so either answer counts */
+      const sl=bands[i], useHi=sl.hiRef==='MSL'&&sl.loRef==='AGL'?true:(sl.loRef==='MSL'&&sl.hiRef==='AGL'?false:PREC[bands[i-1].cls]>=PREC[bands[i+1].cls]);
+      const keep=useHi?{v:sl.hi,r:sl.hiRef}:{v:sl.lo,r:sl.loRef}, alt=useHi?{v:sl.lo,r:sl.loRef}:{v:sl.hi,r:sl.hiRef};
+      bands[i-1].hi=keep.v; bands[i-1].hiRef=keep.r; bands[i+1].lo=keep.v; bands[i+1].loRef=keep.r;
+      if(alt.r!=='SFC'){ bands[i-1].hiAlt=alt.v; bands[i-1].hiAltRef=alt.r; }
       bands.splice(i,1); ch=true; break; } }
     for(let i=1;i<bands.length;i++) if(bands[i].cls===bands[i-1].cls){bands[i-1].hi=bands[i].hi;bands[i-1].hiRef=bands[i].hiRef;bands[i-1].open=bands[i].open;bands.splice(i,1);i--;ch=true;}
   }
@@ -605,6 +608,7 @@ function parseClass(t){
   m=t.match(/(?:^|[^a-z])([a-g])(?:[^a-z]|$)/); return m?m[1].toUpperCase():null;
 }
 function altOk(input,band,e,nxCls){
+  if(band.hiAlt!=null&&!band.__alt&&altOk(input,{...band,hi:band.hiAlt,hiRef:band.hiAltRef,hiAlt:null,__alt:true},e,nxCls)) return true; /* a sliver too thin to chart: either edge counts */
   const a=parseAlt(input); if(!a) return false;
   const aglB=band.hiRef==='AGL', msl=band.hi, agl=band.hi-e, strict=((band.lastCls||band.cls)==='D')&&!aglB&&(nxCls==='B'||nxCls==='C'); /* only a minus ceiling (-78) is exact; a plain D ceiling is shared like B and C, so 7,000 or 7,001 both count */
   /* the ceiling itself or one foot above it counts (7,000 or 7,001); below the ceiling never does. A minus ceiling is exact. */
@@ -855,7 +859,7 @@ function computeA(lat,lon,e,raw){
    is the one with the magenta vignette shaded along the INSIDE of its edge. So for each E area the data calls 700 AGL,
    walk around its edge, read the real sectional tile pixels just inside and just outside, and see if the magenta shading is there. */
 const TPX=new Map(); const VDIAG={ok:0,fail:0};
-async function tilePixels(z,x,y){ const k=z+'/'+x+'/'+y; if(TPX.has(k)) return TPX.get(k);
+async function tilePixels(z,x,y){ const k=z+'/'+x+'/'+y; if(TPX.has(k)){ const c=TPX.get(k); c.then(()=>VDIAG.ok++,()=>{}); return c; }
   const p=(async()=>{ const r=await fetchT(TILE_URL.replace('{z}',z).replace('{y}',y).replace('{x}',x),6000); if(!r.ok) throw 0; const bm=await createImageBitmap(await r.blob());
     const c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(bm,0,0); return {w:c.width,h:c.height,d:g.getImageData(0,0,c.width,c.height).data}; })();
   TPX.set(k,p); p.then(()=>VDIAG.ok++,()=>{ VDIAG.fail++; TPX.delete(k); }); if(TPX.size>80) TPX.delete(TPX.keys().next().value); return p; }
@@ -1237,7 +1241,7 @@ async function toChart(){ if(innerWidth>=900) return; const r=$('left').getBound
 function mkRuns(cat,segs,A){
   const key=x=>{ if(cat==='vfr'){const r=cloudRule(x,S.night,A);return r.vis+'|'+r.cc;} if(cat==='spd') return speedRule(x,A); if(cat==='eqp') return equipRule(x,A).slice().sort().join(','); if(cat==='ent') return entryRule(x.cls); return x.cls; };
   const runs=[]; segs.forEach((x,i)=>{ const k=key(x), last=runs[runs.length-1];
-    if(last&&last.key===k){ last.hi=x.hi; last.hiRef=x.hiRef; last.open=x.open; last.segIdx.push(i); } else runs.push({...x,rep:x,key:k,segIdx:[i],lastCls:x.cls}); if(runs.length) runs[runs.length-1].lastCls=x.cls; });
+    if(last&&last.key===k){ last.hi=x.hi; last.hiRef=x.hiRef; last.hiAlt=x.hiAlt; last.hiAltRef=x.hiAltRef; last.open=x.open; last.segIdx.push(i); } else runs.push({...x,rep:x,key:k,segIdx:[i],lastCls:x.cls}); if(runs.length) runs[runs.length-1].lastCls=x.cls; });
   return runs;
 }
 function buildQs(){
