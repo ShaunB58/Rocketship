@@ -1323,7 +1323,8 @@ function endGame(){
     const pn=(bx/W)*1.6-.8, sx0=bx+(Math.random()-.5)*W*.1, sy0=H+10; SFX.whistle(pn); let k=0;
     const rise=setInterval(()=>{ k++; const f=k/18, px=sx0+(bx-sx0)*f, py=sy0+(by-sy0)*(1-Math.pow(1-f,2)); FP.push({x:px,y:py,vx:(Math.random()-.5)*.4,vy:.6,life:.45,s:2.2,col:'#fff1c4'});
       if(k>=18){ clearInterval(rise); if(!G.active||!G.finale) return; for(let i=0;i<70;i++){ const a=i/70*6.283+Math.random()*.1, v=2+Math.random()*3.5; FP.push({x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.9+Math.random()*.5,s:2+Math.random()*2.5,col:cols[i%2]}); } SFX.pop(pn); } },30); },650);
-  if(innerWidth<900) setTimeout(()=>{ if(!el.classList.contains('hidden-screen')) el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); },reduce?0:2600);
+  /* bring the chart into view so the blast-off and fireworks are seen, and stay there */
+  { const r=$('left').getBoundingClientRect(); if(Math.abs(r.top)>8) $('left').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); }
 }
 const scaleForNM=(r,lat)=>(H/2)/(r/60/Math.cos(lat*Math.PI/180)/360);
 async function launch(){
