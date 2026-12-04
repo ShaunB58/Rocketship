@@ -695,11 +695,18 @@ const VEIL={};
 function qVeil(lat,lon){ const gy=Math.round(lat*4)/4, gx=Math.round(lon*4)/4, k=gy+','+gx; if(VEIL[k]) return VEIL[k];
   const p=qAir({where:"CLASS='B'",geometry:gx.toFixed(4)+','+gy.toFixed(4),distance:'84000',units:'esriSRUnit_Meter',returnGeometry:'true',maxAllowableOffset:'0.01'}); VEIL[k]=p; p.catch(()=>{ delete VEIL[k]; }); return p; }
 const fetchT=(u,ms)=>{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),ms||8000); return fetch(u,{signal:ac.signal}).finally(()=>clearTimeout(t)); };
+/* ground elevation: three free services raced together (the spot keeps retrying in the background if all miss), and a memory of spots already looked up */
+const ELEV=new Map();
 async function getElev(lat,lon){
-  /* ask both elevation services at once and use whichever answers first */
-  const a=fetchT('https://api.open-meteo.com/v1/elevation?latitude='+lat.toFixed(5)+'&longitude='+lon.toFixed(5),7000).then(r=>r.json()).then(j=>{ if(j.elevation&&isFinite(j.elevation[0])) return Math.round(j.elevation[0]*3.28084); throw 0; });
-  const b=fetchT('https://epqs.nationalmap.gov/v1/json?x='+lon.toFixed(5)+'&y='+lat.toFixed(5)+'&units=Feet&wkid=4326&includeDate=false',9000).then(r=>r.json()).then(j=>{ const v=parseFloat(j.value); if(isFinite(v)&&v>-900) return Math.round(v); throw 0; });
-  try{ return await Promise.any([a,b]); }catch(x){ return null; }
+  const key=lat.toFixed(4)+','+lon.toFixed(4); if(ELEV.has(key)) return ELEV.get(key);
+  const la=lat.toFixed(5), lo=lon.toFixed(5);
+  const meteo=()=>fetchT('https://api.open-meteo.com/v1/elevation?latitude='+la+'&longitude='+lo,7000).then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(j=>{ if(j.elevation&&isFinite(j.elevation[0])) return Math.round(j.elevation[0]*3.28084); throw 0; });
+  const usgs=()=>fetchT('https://epqs.nationalmap.gov/v1/json?x='+lo+'&y='+la+'&units=Feet&wkid=4326&includeDate=false',10000).then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(j=>{ const v=parseFloat(j.value); if(isFinite(v)&&v>-900) return Math.round(v); throw 0; });
+  const topo=()=>fetchT('https://api.opentopodata.org/v1/ned10m?locations='+la+','+lo,8000).then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(j=>{ const v=j&&j.results&&j.results[0]&&j.results[0].elevation; if(isFinite(v)&&v!==null) return Math.round(v*3.28084); throw 0; });
+  let v=null;
+  try{ v=await Promise.any([meteo(),usgs(),topo()]); }catch(x){ v=null; }
+  if(v!==null){ ELEV.set(key,v); if(ELEV.size>400) ELEV.delete(ELEV.keys().next().value); }
+  return v;
 }
 async function loadRaw(lat,lon){
   const geo=lon.toFixed(6)+','+lat.toFixed(6);
@@ -800,6 +807,10 @@ async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[];
   /* the local look decides when it is clear; otherwise the walk around the area's edge does */
   for(const f of raw.pt){ if(!('__vig' in f)) continue; if(ray==='out') f.__vig=false; else if(ray==='in') f.__vig=true; f.__ray=ray; } }
 let tapSeq=0;
+/* if the elevation lookup failed, keep trying quietly in the background for this spot */
+async function retryElev(){ const my=tapSeq, P=pick; for(const wait of [1500,4000,8000]){ await new Promise(r=>setTimeout(r,wait)); if(my!==tapSeq||pick!==P||!P.raw||P.A.eOk) return;
+  const v=await getElev(P.lat,P.lon); if(my!==tapSeq||pick!==P||P.A.eOk) return;
+  if(v!==null){ P.raw.e=v; if(!P.raw.err) await checkVignettes(P.raw,P.lat,P.lon); if(my!==tapSeq||pick!==P) return; P.A=computeA(P.lat,P.lon,v,P.raw); P.A.eOk=true; showSpot(P.raw); return; } } }
 async function onTap(x,y){ if(playing) return; const [lon,lat]=fromPx(x,y); S.chal=0; $('challenge').hidden=true; return pickSpot(lat,lon); }
 async function pickSpot(lat,lon){
   if(playing) return; const t=$('mapToast');
@@ -815,8 +826,10 @@ function showSpot(raw){
   const A=pick.A; $('stackBox').hidden=false;
   $('spotInfo').innerHTML='<b style="font-family:var(--f-display);font-size:17px">'+Math.abs(A.lat).toFixed(3)+'°N, '+Math.abs(A.lon).toFixed(3)+'°W</b><br><span class="note">Read the chart at the crosshair. When you are ready, launch the rocket.</span>';
   const msgs=[]; if(raw.err) msgs.push(/too many|rate|limit/i.test(raw.err)?'The FAA airspace service is busy right now. Wait a few seconds, then tap the spot again.':'The FAA airspace data could not be read ('+raw.err+'). Wait a moment and tap the spot again.');
-  if(!A.eOk) msgs.push('Ground elevation could not be looked up. Enter it from the chart.');
+  if(!A.eOk) msgs.push('The ground elevation service did not answer. Trying again… You can also type the ground elevation from the chart:');
   $('mapToast').textContent=msgs.join(' ');
+  if(!A.eOk) $('mapToast').insertAdjacentHTML('beforeend',' <span style="display:inline-flex;gap:6px;align-items:center;margin-top:6px"><input type="text" id="elevQuick" inputmode="numeric" placeholder="ft MSL" style="width:90px;min-height:36px"><button class="btn ghost" id="elevGo" type="button" style="min-height:36px">Use</button></span>');
+  if(!A.eOk){ const go=()=>{ const v=parseFloat($('elevQuick').value); if(!isFinite(v)) return; $('elevIn').value=Math.round(v); $('elevIn').dispatchEvent(new Event('change')); }; $('elevGo').onclick=go; $('elevQuick').addEventListener('keydown',ev=>{ if(ev.key==='Enter') go(); }); retryElev(); }
   $('dataNote').textContent=A.found.length?'FAA data here: '+A.found.join(' | ')+(A.arp?' | Primary airport '+A.arp.name+' is '+A.arp.d.toFixed(1)+' NM away.':''):(raw.err?'':'The FAA data lists no Class B, C, D or E areas at this spot, so it is Class G up to 1,200 ft AGL.');
   renderStack(); $('launch').disabled=!A.eOk||!!raw.err; $('launch').textContent=raw.err?'Tap the spot again':'Launch the rocket';
 }
