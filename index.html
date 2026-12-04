@@ -309,7 +309,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
           <div><svg viewBox="0 0 60 60"><defs><radialGradient id="vg"><stop offset=".55" stop-color="#c2358f" stop-opacity="0"/><stop offset=".9" stop-color="#c2358f" stop-opacity=".55"/><stop offset="1" stop-color="#c2358f" stop-opacity=".8"/></radialGradient></defs><circle cx="30" cy="30" r="26" fill="url(#vg)"/></svg><div><b>Magenta vignette</b>: inside the shaded side, Class E starts at <b>700 AGL</b>, so Golf goes up to 699 AGL.</div></div>
           <div><svg viewBox="0 0 60 60"><rect x="6" y="6" width="48" height="48" rx="6" fill="none" stroke="#9aa7b4" stroke-width="2" stroke-dasharray="2 4"/></svg><div><b>No vignette</b>: Class E starts at <b>1,200 AGL</b>, with Golf below. Class E continues up to 18,000 MSL, where Class A begins.</div></div>
         </div>
-        <p class="note"><b>Tower closed?</b> A part-time Class D is only Class D while the tower is open. When it is closed, it becomes the Class E surface area if one is charted for that airport, otherwise Class G with Class E above. Check the Chart Supplement.</p>
+        <p class="note"><b>Tower closed?</b> A part-time Class D is only Class D while the tower is open. Look for the chart note "See NOTAMs/Supplement for Class D eff hrs", then check the airport's Chart Supplement entry. It usually reads "other times CLASS E" (a Class E surface area, often inside the same dashed line) or "other times CLASS G" (Class G with Class E above).</p>
       </section>
       <section data-p="wx" hidden>
         <h3>VFR visibility and cloud clearance <span class="ref">FAR 91.155</span></h3>
@@ -1340,7 +1340,7 @@ function grade(q){
   if(altPart!==null){ const was=r.ok; r.ok=was&&altPart; r.exp=hiLab(run,e)+' → '+r.exp; r.part=(altPart?'':(deltaTopSlip(run)?deltaTopMsg()+' ':'Altitude missed. '))+(was?'':'The new requirement missed.'); }
   return closedNote(q,r);
 }
-function closedNote(q,r){ if(r&&S.A.towerClosed&&(q.first||q.kind==='surface')) r.why='Tower closed: the Class D is only in effect while the tower is open. With it closed, the Class E surface area (the dashed magenta line) takes over from the surface. '+r.why; return r; }
+function closedNote(q,r){ if(r&&S.A.towerClosed&&(q.first||q.kind==='surface')) r.why='Tower closed: the Class D is only in effect while the tower is open. The chart note "See NOTAMs/Supplement for Class D eff hrs" sends you to the Chart Supplement, which lists this airport\'s airspace as "CLASS D (tower hours); other times CLASS E." So with the tower closed, the same dashed boundary becomes a Class E surface area, and Class E reaches the ground.'; return r; }
 function gradeBase(q){
   const A=S.A, e=A.e, run=S.segs[q.i], nx=S.segs[q.i+1], isAir=CATS[S.round].id==='air';
   const seg=isAir?run:((q.first?run:nx).rep);
