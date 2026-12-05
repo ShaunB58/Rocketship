@@ -1240,8 +1240,7 @@ const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=loc
     start(){ const c=A(); if(!c) return;
       [0,.2,.4].forEach((d,i)=>{ tone(i<2?880:1320,.09,'sine',.14,d,0,.25); tone(i<2?1760:2640,.06,'sine',.03,d,0,.25); });
       noise(1.5,.5,180,3800,'bandpass',.6,.35,.7,.05,-.2,.2); noise(1.2,.4,60,260,'lowpass',.6,.2,0,.04);
-      tone(70,1,'sawtooth',.07,.6,160,.2); tone(55,.5,'sine',.5,.6,32,.2);
-      [1568,2093,2637,3136].forEach((f,i)=>tone(f,.4,'sine',.035,1.35+i*.06,0,.6)); },
+      tone(70,1,'sawtooth',.07,.6,160,.2); tone(55,.5,'sine',.5,.6,32,.2); },
     tick(){ tone(900,.05,'square',.04); } };
 })();
 $('sndBtn').onclick=()=>{ SFX.set(!SFX.on); $('sndBtn').textContent='Sound: '+(SFX.on?'on':'off'); $('sndBtn').setAttribute('aria-pressed',SFX.on); if(SFX.on) SFX.tick(); };
@@ -1454,7 +1453,11 @@ function deltaTopSlip(run){ const e=S.A.e; if(CATS[S.round].id!=='spd'||run.hiRe
 const deltaTopHint=()=>'That is the top of the Class D, not where the speed limit changes. The speed limit near the Delta is not tied to its ceiling. Double-check the FAR 91.117 speed rule for flying within 4 NM of the primary airport of a Class D, and how high it applies.';
 const deltaTopMsg=()=>'That is the top of the Class D, not where the speed limit changes. The 200 knot limit is not tied to the Delta: it applies at or below 2,500 ft above the ground (FAR 91.117(b)). The ground here is '+FT(S.A.e)+' ft MSL.';
 async function submit(){
-  if(S.busy) return; const q=S.qs[S.idx]; const r=grade(q);
+  if(S.busy) return; const q=S.qs[S.idx];
+  /* answers typed in the wrong boxes (an airspace in the altitude box and an altitude in the airspace box): swap them back */
+  { const fa=$('f_alt'), fc=$('f_cls'); if(fa&&fc&&!fa.disabled){ const a=fa.value.trim(), c=fc.value.trim();
+      if(a&&c&&!parseAlt(a)&&parseClass(a)&&parseAlt(c)&&!parseClass(c)){ fa.value=c; fc.value=a; $('qtoast').textContent='Your answers were in each other\'s boxes, so they were swapped.'; } } }
+  const r=grade(q);
   if(!r){ $('qtoast').textContent='Answer the question first, then fire.'; return; }
   /* second chance on the "where does it change" questions in categories 2 to 5 */
   const rc=CATS[S.round].id;
