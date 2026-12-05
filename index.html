@@ -1285,7 +1285,27 @@ const SEL=(id,label,opts)=>'<div class="field"><label for="'+id+'">'+label+'</la
 
 /* ---------- After a miss: show what decides the answer on the chart ---------- */
 let HL=null;
+/* for speed and equipment, the deciding thing is often not the airspace you are in: a Bravo shelf above, the airport's 4 NM area, the Mode C veil */
+function ruleTarget(q){
+  const A=S.A, e=A.e, cat=CATS[S.round].id; if(cat!=='spd'&&cat!=='eqp') return undefined;
+  const run=S.segs[q.i], nx=S.segs[q.i+1], first=q.first||q.kind==='surface', seg=first?(run.rep||run):(nx.rep||nx), feats=(pick&&pick.raw&&pick.raw.pt)||[];
+  const lab=(f,why)=>({rings:f.geometry.rings,label:(f.__vol.name||('Class '+f.__vol.cls))+': '+why});
+  const findF=pred=>feats.find(f=>f.__vol&&f.geometry&&f.geometry.rings&&pred(f.__vol));
+  if(cat==='spd'){ const r=speedRule(seg,A);
+    if(r==='mach1') return {note:'Above 10,000 ft MSL the 250 knot limit no longer applies. This comes from the rule, not a line on the chart.'};
+    if(r==='200'&&A.underB!=null&&seg.cls!=='B'&&seg.hi<=A.underB+1){ const f=findF(v=>v.cls==='B'&&Math.abs(v.lo-A.underB)<=60); return f?lab(f,'Bravo shelf above you, floor '+FT(A.underB)+' MSL. Underneath it: 200 knots'):{note:'You are under a Class B shelf (floor '+FT(A.underB)+' MSL), so the limit is 200 knots.'}; }
+    if(r==='200'&&A.near4){ const f=findF(v=>(v.cls==='C'||v.cls==='D')&&v.loRef==='SFC'); return f?lab(f,'within 4 NM of the airport, at or below 2,500 AGL: 200 knots'):{note:'Within 4 NM of the primary Class C or D airport, at or below 2,500 ft AGL, the limit is 200 knots.'}; }
+    if(r==='250'&&!first){ const was=speedRule(run.rep||run,A);
+      if(seg.cls==='B'){ const f=findF(v=>v.cls==='B'&&Math.abs(v.lo-run.hi)<=60); if(f) return lab(f,'climbing into the Bravo itself: 250 knots inside it'); }
+      if(was==='200'&&A.near4&&Math.abs(run.hi-(e+2500))<=5) return {note:'This change comes from the rule, not a line on the chart: the 200 knot limit applies only at or below 2,500 ft above the ground near the airport.'}; }
+    return {note:'Below 10,000 ft MSL the limit is 250 knots unless you are under a Class B shelf or within 4 NM of a Class C or D airport at or below 2,500 AGL.'}; }
+  const req=equipRule(seg,A), inBC=['A','B','C'].includes(seg.cls);
+  if(!inBC&&A.veil&&seg.lo<10000&&req.includes('xpdr')) return {note:'You are inside the Mode C veil: the thin magenta circle labeled "MODE C 30 NM" around the Class B airport. Below 10,000 ft MSL inside it you need a transponder with altitude reporting and ADS-B Out.'};
+  if(seg.cls==='E'&&A.cCeil&&seg.lo>=A.cCeil-1&&req.includes('xpdr')){ const f=findF(v=>v.cls==='C'); if(f) return lab(f,'above the Class C ceiling ('+FT(A.cCeil)+' MSL): transponder and ADS-B'); }
+  if(seg.cls==='E'&&seg.lo>=Math.max(10000,e+2500)) return {note:'At or above 10,000 ft MSL (and more than 2,500 ft above the ground) you need a transponder and ADS-B Out. This is a rule, not a line on the chart.'};
+  return undefined; }
 function chartTarget(q){
+  { const rt=ruleTarget(q); if(rt!==undefined) return rt; }
   const A=S.A, e=A.e, isAir=CATS[S.round].id==='air', run=S.segs[q.i], nx=S.segs[q.i+1];
   const seg=isAir?run:((q.first?run:nx).rep||run), feats=(pick&&pick.raw&&pick.raw.pt)||[];
   const near=(a,b)=>Math.abs(a-b)<=60, hits=[];
