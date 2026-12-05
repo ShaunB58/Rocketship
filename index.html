@@ -1165,7 +1165,7 @@ function drawFlight(){
   if(G.shake>.4){ box.style.transform='translate('+((Math.random()-.5)*G.shake).toFixed(1)+'px,'+((Math.random()-.5)*G.shake).toFixed(1)+'px)'; G.shake*=.9; } else if(box.style.transform){ box.style.transform=''; G.shake=0; }
   if(G.ign>0){ G.shake=Math.max(G.shake,2.4); c.font='700 '+Math.round(16*sc)+'px '+css('--f-display'); c.textAlign='center'; c.lineWidth=3; c.strokeStyle='rgba(60,25,0,.8)'; c.strokeText('IGNITION',rx,ry-u*5.2); c.fillStyle='rgba(255,226,150,'+(.7+Math.random()*.3)+')'; c.fillText('IGNITION',rx,ry-u*5.2); }
   /* the falling astronaut: white suit, blue visor, flailing arms, small flames, shrinking and fading as it drops away */
-  for(let i=FIG.length-1;i>=0;i--){ const m=FIG[i]; m.t++; m.vy+=.11; m.x+=m.vx; m.y+=m.vy; m.rot+=m.vr; const k=Math.max(.3,1-m.t/210)*1.9; m.life=1-m.t/170;
+  for(let i=FIG.length-1;i>=0;i--){ const m=FIG[i]; m.t++; m.vy+=.11; m.x+=m.vx; m.y+=m.vy; m.rot=Math.sin(m.t*.12)*.35*m.vr; const k=Math.max(.3,1-m.t/210)*1.9; m.life=1-m.t/170;
     if(m.life<=0||m.y>H+60){ FIG.splice(i,1); continue; }
     if(m.t%2===0) SM.push({x:m.x,y:m.y,vx:(Math.random()-.5)*.6,vy:-.4,r:3*k,life:.7});
     c.save(); c.globalAlpha=Math.min(1,m.life*1.6); c.translate(m.x,m.y); c.rotate(m.rot); c.scale(k,k);
@@ -1199,7 +1199,7 @@ function explode(){
   const cols=['#ff5a1f','#ffb02e','#f4f6f8','#c93c2a','#6f7780'];
   const gp=G.pos||{x:W/2,y:H/2}; SFX.boom();
   /* just for fun: if the rocket was already flying, a tiny astronaut tumbles out, on fire, and falls away screaming */
-  if(!reduce&&G.rocket.alt>G.e+300){ const dir=Math.random()<.5?-1:1; FIG.push({x:gp.x,y:gp.y,vx:dir*(1.2+Math.random()*1.3),vy:-4.2,rot:0,vr:dir*.12,life:1,t:0}); SFX.scream(.2); } if(!reduce) POP.push({x:gp.x,y:gp.y-44,txt:'BOOM!',life:1.3,col:'#ff6a3d',big:true}); for(let i=0;i<80;i++){const a=Math.random()*6.283, v=1+Math.random()*5; FP.push({x:gp.x,y:gp.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,life:.7+Math.random()*.6,s:2+Math.random()*4,col:cols[i%5]});}
+  if(!reduce&&G.rocket.alt>G.e+300){ const dir=Math.random()<.5?-1:1; FIG.push({x:gp.x,y:gp.y,vx:0,vy:-.8,rot:0,vr:dir,life:1,t:0}); SFX.scream(.2); } if(!reduce) POP.push({x:gp.x,y:gp.y-44,txt:'BOOM!',life:1.3,col:'#ff6a3d',big:true}); for(let i=0;i<80;i++){const a=Math.random()*6.283, v=1+Math.random()*5; FP.push({x:gp.x,y:gp.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,life:.7+Math.random()*.6,s:2+Math.random()*4,col:cols[i%5]});}
   return new Promise(r=>setTimeout(r,reduce?150:1000));
 }
 const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=localStorage.getItem('rs_sound')!=='0'; }catch(e){}
@@ -1255,12 +1255,20 @@ const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=loc
       [0,.2,.4].forEach((d,i)=>{ tone(i<2?880:1320,.09,'sine',.14,d,0,.25); tone(i<2?1760:2640,.06,'sine',.03,d,0,.25); });
       noise(1.5,.5,180,3800,'bandpass',.6,.35,.7,.05,-.2,.2); noise(1.2,.4,60,260,'lowpass',.6,.2,0,.04);
       tone(70,1,'sawtooth',.07,.6,160,.2); tone(55,.5,'sine',.5,.6,32,.2); },
-    /* a tiny cartoon "aaaaah" that falls away: a buzzy voice through two vowel formants, pitch dropping with a wobble */
-    scream(delay){ const c=A(); if(!c) return; const t=c.currentTime+(delay||0), d=1.7, o=c.createOscillator(), vib=c.createOscillator(), vg=c.createGain(), g=c.createGain();
-      o.type='sawtooth'; o.frequency.setValueAtTime(760,t); o.frequency.exponentialRampToValueAtTime(230,t+d); vib.frequency.value=7; vg.gain.value=28; vib.connect(vg); vg.connect(o.frequency);
-      const mix=c.createGain(); mix.gain.value=1; for(const [fq,q,v] of [[850,6,1],[1250,7,.6],[2600,9,.25]]){ const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=fq; f.Q.value=q; const fg=c.createGain(); fg.gain.value=v; o.connect(f); f.connect(fg); fg.connect(mix); }
-      g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.32,t+.06); g.gain.setValueAtTime(.32,t+.7); g.gain.exponentialRampToValueAtTime(.0001,t+d); mix.connect(g); dest(pan(c,g,0,(Math.random()-.5)*.6,t,d),.3);
-      o.start(t); vib.start(t); o.stop(t+d+.05); vib.stop(t+d+.05); },
+    /* a small, far-off scream: a high voice with breath and rasp, an uneven wavering pitch, fading and dulling as it falls away */
+    scream(delay){ const c=A(); if(!c) return; const t=c.currentTime+(delay||0), d=1.9;
+      const o=c.createOscillator(), o2=c.createOscillator(); o.type='sawtooth'; o2.type='sawtooth'; o2.detune.value=14;
+      const f0=1150+Math.random()*150; [o,o2].forEach(x=>{ const fq=x.frequency; fq.setValueAtTime(f0*.82,t); fq.exponentialRampToValueAtTime(f0*1.18,t+.16);
+        let tt=t+.16; while(tt<t+d*.75){ tt+=.07+Math.random()*.09; fq.linearRampToValueAtTime(f0*(1.05+Math.random()*.2),tt); } fq.exponentialRampToValueAtTime(f0*.7,t+d); });
+      const jit=c.createOscillator(), jg=c.createGain(), jit2=c.createOscillator(), jg2=c.createGain(); jit.frequency.value=5.3; jg.gain.value=f0*.025; jit2.frequency.value=8.7; jg2.gain.value=f0*.015;
+      jit.connect(jg); jit2.connect(jg2); [o,o2].forEach(x=>{ jg.connect(x.frequency); jg2.connect(x.frequency); });
+      const vox=c.createGain(); vox.gain.value=.5; o.connect(vox); o2.connect(vox);
+      const br=c.createBufferSource(); br.buffer=NB; const bf=c.createBiquadFilter(); bf.type='highpass'; bf.frequency.value=2500; const bg=c.createGain(); bg.gain.value=.35; br.connect(bf); bf.connect(bg);
+      const mix=c.createGain(); for(const [fq,q,v] of [[1700,5,1],[2800,7,.7],[4100,9,.35]]){ const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=fq; f.Q.value=q; const fg=c.createGain(); fg.gain.value=v; vox.connect(f); bg.connect(f); f.connect(fg); fg.connect(mix); }
+      const far=c.createBiquadFilter(); far.type='lowpass'; far.frequency.setValueAtTime(9000,t); far.frequency.exponentialRampToValueAtTime(1800,t+d);
+      const g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.22,t+.05); g.gain.setValueAtTime(.22,t+.35); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      mix.connect(far); far.connect(g); dest(g,.35);
+      for(const x of [o,o2,jit,jit2]){ x.start(t); x.stop(t+d+.05); } br.start(t,Math.random()); br.stop(t+d+.05); },
     tick(){ tone(900,.05,'square',.04); } };
 })();
 $('sndBtn').onclick=()=>{ SFX.set(!SFX.on); $('sndBtn').textContent='Sound: '+(SFX.on?'on':'off'); $('sndBtn').setAttribute('aria-pressed',SFX.on); if(SFX.on) SFX.tick(); };
