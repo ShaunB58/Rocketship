@@ -1165,7 +1165,7 @@ function drawFlight(){
   if(G.shake>.4){ box.style.transform='translate('+((Math.random()-.5)*G.shake).toFixed(1)+'px,'+((Math.random()-.5)*G.shake).toFixed(1)+'px)'; G.shake*=.9; } else if(box.style.transform){ box.style.transform=''; G.shake=0; }
   if(G.ign>0){ G.shake=Math.max(G.shake,2.4); c.font='700 '+Math.round(16*sc)+'px '+css('--f-display'); c.textAlign='center'; c.lineWidth=3; c.strokeStyle='rgba(60,25,0,.8)'; c.strokeText('IGNITION',rx,ry-u*5.2); c.fillStyle='rgba(255,226,150,'+(.7+Math.random()*.3)+')'; c.fillText('IGNITION',rx,ry-u*5.2); }
   /* the falling astronaut: white suit, blue visor, flailing arms, small flames, shrinking and fading as it drops away */
-  for(let i=FIG.length-1;i>=0;i--){ const m=FIG[i]; m.t++; m.vy+=.11; m.x+=m.vx; m.y+=m.vy; m.rot=Math.sin(m.t*.12)*.35*m.vr; const k=Math.max(.3,1-m.t/210)*1.9; m.life=1-m.t/170;
+  for(let i=FIG.length-1;i>=0;i--){ const m=FIG[i]; m.t++; m.vy+=.11; m.x+=m.vx; m.y+=m.vy; m.rot=Math.sin(m.t*.12)*.35*m.vr; const k=Math.max(.45,1-m.t/210)*u0()*.048; /* about the size of a pilot in the porthole */ m.life=1-m.t/170;
     if(m.life<=0||m.y>H+60){ FIG.splice(i,1); continue; }
     if(m.t%2===0) SM.push({x:m.x,y:m.y,vx:(Math.random()-.5)*.6,vy:-.4,r:3*k,life:.7});
     c.save(); c.globalAlpha=Math.min(1,m.life*1.6); c.translate(m.x,m.y); c.rotate(m.rot); c.scale(k,k);
