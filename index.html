@@ -1013,7 +1013,7 @@ async function rayVote(lat,lon){
     let ip=i0; for(let i=i0;i<=i1;i++) if(sm[i]>sm[ip]) ip=i; const pos=(ip-i0)/Math.max(1,L-1);
     if(pos>.62) vin++; else if(pos<.38) vout++; }
   rayVote.last={vin,vout};
-  if((vout>=2&&vin===0)||(vout>=4&&vout>=2*vin)) return 'out'; if((vin>=2&&vout===0)||(vin>=4&&vin>=2*vout)) return 'in'; return null; }
+  if(vout>=4&&vin===0) return 'out'; if(vout>=6&&vout>=3*vin) return 'out'; if((vin>=2&&vout===0)||(vin>=4&&vin>=2*vout)) return 'in'; return null; }
 async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[]; VDIAG.ok=0; VDIAG.fail=0; rayVote.last=null; raw.vdiag=null;
   for(const f of raw.pt){ const v=toVol(f.attributes||{},e); if(!v||v.cls!=='E'||v.loRef!=='AGL'||Math.abs(v.lo-e-700)>5||!f.geometry||!f.geometry.rings||polySpanNM(f)>BIG_E5_NM) continue;
     f.__vig=null; jobs.push(vignetteCheck(f.geometry.rings,(f.geometry.rings[0][0]||[0,40])[1]).then(r=>{ f.__vig=r; }).catch(()=>{ f.__vig=null; })); }
@@ -1023,7 +1023,9 @@ async function checkVignettes(raw,lat,lon){ const e=raw.e||0; const jobs=[]; VDI
   /* the local look decides when it is clear; otherwise the walk around the area's edge does */
   const edge=raw.pt.filter(f=>'__vig' in f).map(f=>f.__vig);
   raw.vdiag='Chart check: tiles read '+VDIAG.ok+(VDIAG.fail?', failed '+VDIAG.fail:'')+'; edge walk '+(edge.map(v=>v===true?'vignette':v===false?'none':'unsure').join('/')||'-')+'; looking outward '+(rayVote.last?rayVote.last.vin+' in, '+rayVote.last.vout+' out':'no result')+'.';
-  for(const f of raw.pt){ if(!('__vig' in f)) continue; if(ray==='out') f.__vig=false; else if(ray==='in') f.__vig=true; f.__ray=ray; }
+  /* an airport's own 700 AGL area is almost always right; only overrule it to 1,200 when the chart clearly shows no vignette, and both checks agree */
+  for(const f of raw.pt){ if(!('__vig' in f)) continue; const edgeV=f.__vig;
+    if(ray==='in') f.__vig=true; else if(ray==='out') f.__vig=(edgeV===true)?null:false; else { const seen=rayVote.last?rayVote.last.vin+rayVote.last.vout:1; f.__vig=edgeV===false?(seen===0?false:null):edgeV; } f.__ray=ray; }
   raw.vUnsure=raw.pt.some(f=>('__vig' in f)&&f.__vig===null); }
 /* size of an airspace polygon in NM (the larger side of its bounding box) */
 function polySpanNM(f){ const R=f&&f.geometry&&f.geometry.rings; if(!R||!R.length) return 0; let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
