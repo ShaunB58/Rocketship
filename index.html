@@ -1092,6 +1092,19 @@ function buildReport(){ const P=pick; if(!P||!P.A) return 'No spot picked yet.';
 $('reportBtn').onclick=async()=>{ const t=buildReport(), m=$('reportMsg');
   try{ await navigator.clipboard.writeText(t); m.textContent='Copied. Paste it to Claude with a screenshot of the chart.'; }
   catch(e){ m.innerHTML='Copy this:<textarea readonly style="width:100%;height:120px;font-size:12px"></textarea>'; const ta=m.querySelector('textarea'); ta.value=t; ta.focus(); ta.select(); } };
+/* student problem reports go to the instructor's Google Form, with the details filled in */
+const REPORT_FORM='https://docs.google.com/forms/d/e/1FAIpQLScNOKunUBA_3hjwX64D2pOYfRiCwopmoKK58wvqBP314xvBnw/viewform';
+function studentReport(){ const P=pick, A=(S.A||(P&&P.A)); if(!A) return 'No spot';
+  const lat=A.lat, lon=A.lon, base=/^https?:/.test(location.protocol)?location.origin+location.pathname:'https://shaunb58.github.io/Rocketship/';
+  const L=['Spot: '+lat.toFixed(5)+', '+lon.toFixed(5)+' ('+base+'#spot='+lat.toFixed(4)+','+lon.toFixed(4)+')'+(S.tough?' | Tough spot: '+S.tough.title:''),
+    'Ground: '+A.e+' ft MSL'+(S.night?' | Night':''),
+    'Stack: '+A.bands.map(b=>b.cls+' '+(b.loRef==='SFC'?'SFC':b.loRef==='AGL'?Math.round(b.lo-A.e)+'AGL':Math.round(b.lo))+'-'+(b.open?'up':b.hiRef==='AGL'?Math.round(b.hi-A.e)+'AGL':Math.round(b.hi))).join(', '),
+    'Flags: near4='+!!A.near4+' veil='+!!A.veil+' underB='+(A.underB||'-')+' cCeil='+(A.cCeil||'-')+(A.keyed?' KEYED':'')];
+  const lg=S.log||[]; const last=lg.filter(x=>x.startsWith('WRONG')).slice(-3); if(last.length) L.push('Missed:',...last.map(x=>x.slice(0,300)));
+  L.push('Device: '+(/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'Computer')+' | '+new Date().toISOString().slice(0,16));
+  return L.join('\n').slice(0,1500); }
+document.addEventListener('click',ev=>{ const a=ev.target.closest('.rptLink'); if(!a) return; let nm=''; try{ nm=localStorage.getItem('rs_name')||''; }catch(e){}
+  a.href=REPORT_FORM+'?'+new URLSearchParams({usp:'pp_url','entry.260165605':studentReport(),'entry.842160253':nm}).toString(); });
 /* editable airspace list */
 function rowHTML(b,i,e){
   const opt=['A','B','C','D','E','G'].map(c=>'<option'+(c===b.cls?' selected':'')+'>'+c+'</option>').join('');
@@ -1654,7 +1667,7 @@ async function submit(){
   if(r.ok&&!reduce){ const pts=second?50:S.pts, gp=G.pos||{x:W/2,y:H/2}; POP.push({x:gp.x,y:gp.y-u0()*5.5,txt:'+'+pts,life:1}); if(!second&&S.bonus>0) POP.push({x:gp.x,y:gp.y-u0()*3.9,txt:'SPEED +'+S.bonus+(S.streak>1?'  ×'+mult(S.streak).toFixed(1):''),life:1,col:'#7dffb0'}); const cols=['#ffd45e','#7dffb0','#ffffff','#ff9a62']; for(let i=0;i<46;i++){ const an=Math.random()*6.283,v=1.5+Math.random()*4.5; FP.push({x:gp.x,y:gp.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v-1.5,life:.8+Math.random()*.5,s:2+Math.random()*3,col:cols[i%4]}); } }
   S.per[S.round].n++; updScore();
   const last=S.idx===S.qs.length-1;
-  $('qpanel').insertAdjacentHTML('beforeend','<div class="fb '+(r.ok?'ok':'no')+'"><b>'+(r.ok?'Correct':'Boom. Not quite.')+'</b><div>'+(r.ok?r.exp:'Answer: <b style="font-size:15px">'+r.exp+'</b>')+'</div>'+(r.part&&!r.ok?'<div class="why">'+r.part+'</div>':'')+'<div class="why">'+r.why+'</div>'+(r.ok?'':chartHelpHTML(q))+'</div><div><button class="btn" id="next">'+(last?(S.round===4?'See results':'Next category'):'Next')+'</button></div>');
+  $('qpanel').insertAdjacentHTML('beforeend','<div class="fb '+(r.ok?'ok':'no')+'"><b>'+(r.ok?'Correct':'Boom. Not quite.')+'</b><div>'+(r.ok?r.exp:'Answer: <b style="font-size:15px">'+r.exp+'</b>')+'</div>'+(r.part&&!r.ok?'<div class="why">'+r.part+'</div>':'')+'<div class="why">'+r.why+'</div>'+(r.ok?'':chartHelpHTML(q)+'<div style="margin-top:8px"><a class="rptLink note" href="#" target="_blank" rel="noopener">Think this was marked wrong by mistake? Tell your instructor</a></div>')+'</div><div><button class="btn" id="next">'+(last?(S.round===4?'See results':'Next category'):'Next')+'</button></div>');
   $('submit').parentElement.remove(); $('next').focus({preventScroll:true}); if($('showChart')) $('showChart').onclick=()=>showOnChart(q);
   if(innerWidth<900){ const mi=S.idx, mr=S.round; setTimeout(()=>{ if(S.idx!==mi||S.round!==mr||!G.active) return; const fbs=$('qpanel').querySelectorAll('.fb.ok,.fb.no'); if(fbs.length) fbs[fbs.length-1].scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); },reduce?0:1500); }
   $('next').onclick=()=>{ if(!last){S.idx++; showQ();} else { S.done[S.round]=true; SFX.fanfare(); S.lastClear=starsFor(S.round); if(S.round<4){S.round++; startRound();} else endGame(); } };
@@ -1688,7 +1701,7 @@ function endGame(){
   const best=isBest&&prev?'<div class="ribbon">New best for this airspace! Old best '+FT(prev)+'</div>':(!isBest&&prev?'<div class="ribbon alt">Your best for this airspace: '+FT(prev)+'</div>':'');
   el.innerHTML='<div class="endcard"><div class="tag">Mission complete</div><div class="rank"><i>★</i> '+rk+'</div><div class="bigscore" id="bigScore">0</div><div class="bigsub">final score</div>'+chal+best
     +'<div class="stats"><div style="animation-delay:1.9s"><b>'+S.ok+'/'+S.tot+'</b><span>correct</span></div><div style="animation-delay:2s"><b>'+Math.round(pct*100)+'%</b><span>accuracy</span></div><div style="animation-delay:2.1s"><b>×'+S.best+'</b><span>best combo</span></div></div>'
-    +'<div class="res">'+rows+'</div><div class="endbtns"><button class="btn" id="again">Fly this spot again</button><button class="btn ghost" id="newspot">Pick another spot</button><button class="btn ghost" id="share">Challenge a friend</button></div><div class="endbtns"><label class="note" for="shareName" style="align-self:center">Your name for the challenge</label><input type="text" id="shareName" maxlength="20" autocomplete="nickname" placeholder="optional" style="max-width:180px;min-height:38px"></div><p class="note" id="shareMsg"></p></div>';
+    +'<div class="res">'+rows+'</div><div class="endbtns"><button class="btn" id="again">Fly this spot again</button><button class="btn ghost" id="newspot">Pick another spot</button><button class="btn ghost" id="share">Challenge a friend</button></div><div class="endbtns"><label class="note" for="shareName" style="align-self:center">Your name for the challenge</label><input type="text" id="shareName" maxlength="20" autocomplete="nickname" placeholder="optional" style="max-width:180px;min-height:38px"></div><p class="note" id="shareMsg"></p><p class="note"><a class="rptLink" href="#" target="_blank" rel="noopener">Something look wrong? Report a problem</a></p></div>';
   if(S.tough){ const t=S.tough, d=toughDone(); if(!d[t.id]||S.score>d[t.id]){ d[t.id]=S.score; try{ localStorage.setItem('rs_tough',JSON.stringify(d)); }catch(e){} }
     el.querySelector('.endcard').insertAdjacentHTML('beforeend','<div class="whycard"><h3>Why this spot is tricky</h3>'+(t.why||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div><div class="endbtns">'+(t.next?'<button class="btn" id="nextTough" type="button">Try part 2 &rarr;</button>':'')+'<button class="btn ghost" id="moreTough" type="button">More tough spots</button></div>');
     $('moreTough').onclick=()=>{ renderTough(); $('tough').hidden=false; }; if(t.next) $('nextTough').onclick=()=>startTough(TOUGH.findIndex(x=>x.id===t.next)); }
