@@ -690,7 +690,7 @@ function cloudRule(seg,night,A){
 function speedRule(seg,A){
   if(seg.lo>=10000) return 'mach1';
   if(A.underB!=null&&seg.cls!=='B'&&seg.hi<=A.underB+1) return '200';
-  if(A.near4&&seg.lo<A.e+2100) return '200';
+  if(A.near4&&seg.cls!=='B'&&seg.lo<A.e+2100) return '200'; /* FAR 91.117(b): the 4 NM rule does not apply inside Class B */
   return '250';
 }
 function equipRule(seg,A){
