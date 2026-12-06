@@ -326,7 +326,24 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
           <tr><td>Class G above 1,200 AGL, below 10,000 MSL</td><td>1-152</td><td>3-152</td></tr>
           <tr><td>Class G at or below 1,200 AGL (any MSL altitude)</td><td>1C</td><td>3-152</td></tr>
         </tbody></table>
-        <p class="note">Memory aid: the 3-1-3 method. Day Golf near the ground is the only place you get 1 SM, clear of clouds.</p>
+        <h3>3-1-3 method</h3>
+        <svg class="tri" viewBox="0 0 540 290" role="img" aria-label="3-1-3 grid: above 10,000 MSL everything is 5-111. Below 10,000 MSL, Class C, D and E are 3-152. Class G by day is 1-152 above 1,200 AGL and 1 SM clear of clouds at or below; Class G at night is 3-152. Class A not applicable, Class B 3 SM clear of clouds.">
+          <g fill="none" stroke="currentColor" stroke-width="2.5">
+            <rect x="10" y="50" width="130" height="220"/><path d="M10 140 H140"/>
+            <rect x="180" y="50" width="240" height="220"/><path d="M300 140 V270"/><path d="M140 140 H450"/><path d="M180 205 H450"/>
+          </g>
+          <g fill="currentColor" font-family="var(--f-mono)" font-weight="600" text-anchor="middle" font-size="15">
+            <text x="75" y="40">C/D/E</text><text x="300" y="18" font-size="13">G (Golf)</text><text x="240" y="40">Day</text><text x="360" y="40">Night</text>
+            <text x="75" y="100">5-111</text><text x="300" y="100">5-111</text>
+            <text x="75" y="200">3-152</text>
+            <text x="240" y="178">1-152</text><text x="360" y="178">3-152</text>
+            <text x="240" y="243">1C</text><text x="360" y="243">3-152</text>
+          </g>
+          <g fill="currentColor" font-family="var(--f-mono)" font-size="13" opacity=".8">
+            <text x="456" y="144">10,000 MSL</text><text x="456" y="209">1,200 AGL</text><text x="440" y="70">A – N/A</text><text x="440" y="90">B – 3C</text>
+          </g>
+        </svg>
+        <p class="note">Read down the columns: above 10,000 MSL it's 5-111 for everyone. Below that, C, D and E are 3-152. Golf is the only place day and night differ: by day 1-152, or 1C at or below 1,200 AGL; at night always 3-152.</p>
         <h3>Triangle method</h3>
         <svg class="tri" viewBox="0 0 520 345" role="img" aria-label="Triangle method: at or above 10,000 MSL, Class E and G need 5-111. Below that, Class C, D and E need 3-152. Class G at night needs 3-152. Class G by day above 1,200 AGL needs 1-152, and at or below 1,200 AGL needs 1 SM clear of clouds. Class B needs 3 SM clear of clouds.">
           <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
