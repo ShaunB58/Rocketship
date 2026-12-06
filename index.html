@@ -78,9 +78,10 @@ h1{font-size:28px;line-height:1.1} h2{font-size:20px}
 .sym svg{width:44px;height:44px}
 .lbody code{font:600 13px var(--f-mono);background:color-mix(in srgb,var(--line) 45%,transparent);padding:1px 5px;border-radius:3px}
 .tri{display:block;width:100%;max-width:440px;height:auto;margin:4px 0 8px;color:var(--ink)}
-.tri.eg{max-width:520px}
+.tri.eg{max-width:440px}
 .eglist{counter-reset:eg;list-style:none;padding-left:0!important}
-.eglist li{counter-increment:eg;position:relative;padding-left:32px;margin:7px 0}
+.eglist li{counter-increment:eg;position:relative;padding-left:30px;margin:6px 0;font-size:13px;line-height:1.5;color:var(--muted)}
+.eglist li b{color:var(--ink)}
 .eglist li::before{content:counter(eg);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:#f5a623;color:#1b1200;font:800 13px/22px var(--f-display);text-align:center}
 .lt{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 12px}
 .lt th,.lt td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
@@ -330,6 +331,24 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
           <tr><td>Class G above 1,200 AGL, below 10,000 MSL</td><td>1-152</td><td>3-152</td></tr>
           <tr><td>Class G at or below 1,200 AGL (any MSL altitude)</td><td>1C</td><td>3-152</td></tr>
         </tbody></table>
+        <h3>Triangle method</h3>
+        <svg class="tri" viewBox="0 0 520 345" role="img" aria-label="Triangle method: at or above 10,000 MSL, Class E and G need 5-111. Below that, Class C, D and E need 3-152. Class G at night needs 3-152. Class G by day above 1,200 AGL needs 1-152, and at or below 1,200 AGL needs 1 SM clear of clouds. Class B needs 3 SM clear of clouds.">
+          <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+            <path d="M200 10 L390 330 L10 330 Z"/><path d="M129 130 H271"/><path d="M40 280 H360"/><path d="M129 130 L200 280 L271 130"/><path d="M224 230 H331"/>
+          </g>
+          <g fill="currentColor" font-family="var(--f-mono)" font-weight="600" text-anchor="middle" font-size="15">
+            <text x="200" y="88">E/G</text><text x="200" y="108">5-111</text>
+            <text x="200" y="172">C/D/E</text><text x="200" y="192">3-152</text>
+            <text x="112" y="230">3-152</text><text x="112" y="250">G (Night)</text>
+            <text x="276" y="188">1-152</text><text x="276" y="208">G (Day)</text>
+            <text x="276" y="264">1C</text>
+            <text x="200" y="312">B - 3C</text>
+          </g>
+          <g fill="currentColor" font-family="var(--f-mono)" font-size="13" opacity=".8">
+            <text x="280" y="134">10,000 MSL</text><text x="340" y="234">1,200 AGL</text>
+          </g>
+        </svg>
+        <p class="note">Read it from the top down: at or above 10,000 MSL is 5-111. Below that, the middle is 3-152 for C, D and E. Golf splits by night (3-152) and day (1-152, or 1C at or below 1,200 AGL). Class B sits across the bottom: 3 SM, clear of clouds.</p>
         <h3>3-1-3 method: spell E and G</h3>
         <p class="note">Draw a big <b style="color:#3b82f6">E</b> for <b>Echo</b> and a big <b style="color:#22a35a">G</b> for <b>Golf</b>. The bars of the letters are the altitude lines, and the minimums go in the spaces between them.</p>
         <svg class="tri eg" viewBox="0 0 560 380" role="img" aria-label="E and G method. Above 10,000 MSL both Echo and Golf are 5-111. Below 10,000 MSL Echo is 3-152, and Charlie and Delta use the same. Golf below 10,000 MSL: at night always 3-152; by day 1-152 above 1,200 AGL and 1 SM clear of clouds at or below 1,200 AGL.">
@@ -344,15 +363,15 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
           <!-- the letters -->
           <path d="M170 40 H20 V330 H170 M20 150 H140" fill="none" stroke="#3b82f6" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M470 40 H230 V330 H470 V240 H372" fill="none" stroke="#22a35a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-          <g font-family="var(--f-display)" font-weight="800" text-anchor="middle" font-size="22">
+          <g font-family="var(--f-display)" font-weight="800" text-anchor="middle" font-size="17">
             <text x="95" y="366" fill="#3b82f6">ECHO</text><text x="350" y="366" fill="#22a35a">GOLF</text>
           </g>
           <!-- minimums -->
-          <g fill="currentColor" font-family="var(--f-mono)" font-weight="700" text-anchor="middle" font-size="19">
+          <g fill="currentColor" font-family="var(--f-mono)" font-weight="600" text-anchor="middle" font-size="15">
             <text x="95" y="102">5-111</text><text x="350" y="102">5-111</text>
             <text x="95" y="236">3-152</text>
             <text x="290" y="210">1-152</text><text x="410" y="210">3-152</text>
-            <text x="290" y="296" font-size="24">1C</text><text x="410" y="296">3-152</text>
+            <text x="290" y="296" font-size="17">1C</text><text x="410" y="296">3-152</text>
           </g>
           <g fill="currentColor" font-family="var(--f-mono)" text-anchor="middle" font-size="12" opacity=".8">
             <text x="95" y="258">C &amp; D too</text><text x="290" y="172">DAY</text><text x="410" y="172">NIGHT</text>
@@ -375,24 +394,6 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
           <li><b>Night side of the G: 3-152</b> all the way down. Above 1,200 AGL by day it's 1-152.</li>
         </ol>
         <p class="note">Not on the letters: Class A is not applicable (IFR only), and Class B is 3 SM, clear of clouds (3C).<br><code>5-111</code> = 5 SM visibility, 1,000 above, 1,000 below, 1 SM horizontal. <code>3-152</code> = 3 SM, 1,000 above, 500 below, 2,000 horizontal. <code>1-152</code> = 1 SM, same clearances. <code>1C</code> = 1 SM, clear of clouds.</p>
-        <h3>Triangle method</h3>
-        <svg class="tri" viewBox="0 0 520 345" role="img" aria-label="Triangle method: at or above 10,000 MSL, Class E and G need 5-111. Below that, Class C, D and E need 3-152. Class G at night needs 3-152. Class G by day above 1,200 AGL needs 1-152, and at or below 1,200 AGL needs 1 SM clear of clouds. Class B needs 3 SM clear of clouds.">
-          <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
-            <path d="M200 10 L390 330 L10 330 Z"/><path d="M129 130 H271"/><path d="M40 280 H360"/><path d="M129 130 L200 280 L271 130"/><path d="M224 230 H331"/>
-          </g>
-          <g fill="currentColor" font-family="var(--f-mono)" font-weight="600" text-anchor="middle" font-size="15">
-            <text x="200" y="88">E/G</text><text x="200" y="108">5-111</text>
-            <text x="200" y="172">C/D/E</text><text x="200" y="192">3-152</text>
-            <text x="112" y="230">3-152</text><text x="112" y="250">G (Night)</text>
-            <text x="276" y="188">1-152</text><text x="276" y="208">G (Day)</text>
-            <text x="276" y="264">1C</text>
-            <text x="200" y="312">B - 3C</text>
-          </g>
-          <g fill="currentColor" font-family="var(--f-mono)" font-size="13" opacity=".8">
-            <text x="280" y="134">10,000 MSL</text><text x="340" y="234">1,200 AGL</text>
-          </g>
-        </svg>
-        <p class="note">Read it from the top down: at or above 10,000 MSL is 5-111. Below that, the middle is 3-152 for C, D and E. Golf splits by night (3-152) and day (1-152, or 1C at or below 1,200 AGL). Class B sits across the bottom: 3 SM, clear of clouds.</p>
       </section>
       <section data-p="spd" hidden>
         <h3>Speed limits <span class="ref">FAR 91.117</span></h3>
