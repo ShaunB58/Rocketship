@@ -59,7 +59,17 @@ h1{font-size:28px;line-height:1.1} h2{font-size:20px}
 #keyBox{padding:12px 14px}
 /* Airspace basics */
 #learn{position:fixed;inset:0;z-index:1200;background:rgba(3,8,24,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px max(16px,env(safe-area-inset-left,0px)) 16px max(16px,env(safe-area-inset-right,0px))}
-#learn[hidden]{display:none!important}
+#learn[hidden],#tough[hidden]{display:none!important}
+#tough{position:fixed;inset:0;z-index:1200;background:rgba(3,8,24,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px max(16px,env(safe-area-inset-left,0px)) 16px max(16px,env(safe-area-inset-right,0px))}
+.tspot{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;margin:0 0 8px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.tspot:hover{border-color:var(--accent)}
+.tspot .tn{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--panel);font:800 14px var(--f-display)}
+.tspot.done .tn{background:#22a35a;color:#fff}
+.tspot .tt{font-weight:600}
+.tspot .ts{font:600 12px var(--f-mono);color:var(--muted);white-space:nowrap}
+.whycard{text-align:left;margin:16px 0 4px;padding:12px 14px;border-radius:10px;border:2px solid #f5a623;background:color-mix(in srgb,#f5a623 10%,transparent)}
+.whycard h3{margin:0 0 6px;font-size:16px}
+.whycard p{margin:6px 0;line-height:1.5}
 .lcard{width:100%;max-width:760px;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border-radius:12px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
 .lhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 8px}
 .lclose{min-height:38px;padding:4px 12px}
@@ -224,7 +234,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
         <div><b>2</b><span>Zoom in and study the airspace around it.</span></div>
         <div><b>3</b><span>Launch, and answer five checks on the way up.</span></div>
       </div>
-      <div class="xbtns"><button class="btn go" id="goMap" type="button">Pick your airport or location &rarr;</button><button class="btn ghost" id="basicsIntro" type="button">Airspace basics</button></div>
+      <div class="xbtns"><button class="btn go" id="goMap" type="button">Pick your airport or location &rarr;</button><button class="btn ghost" id="basicsIntro" type="button">Airspace basics</button><button class="btn ghost" id="toughIntro" type="button">Tough spots</button></div>
       <p class="fine">Built on the FAR/AIM. For study only, never for navigation.</p>
     </div>
   </div>
@@ -273,7 +283,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
       <p class="note" id="dataNote"></p>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ghost" id="reportBtn" type="button" style="min-height:36px;padding:6px 12px;font-size:14px">Copy problem report</button><span class="note" id="reportMsg"></span></div>
     </details>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="launch" disabled>Launch the rocket</button><button class="btn ghost" id="basicsMap" type="button">Airspace basics</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="launch" disabled>Launch the rocket</button><button class="btn ghost" id="basicsMap" type="button">Airspace basics</button><button class="btn ghost" id="toughMap" type="button">Tough spots</button></div>
   </section>
 
     <details id="keyBox" class="panel">
@@ -308,6 +318,12 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
   </div>
 </div>
 
+<div id="tough" role="dialog" aria-modal="true" aria-labelledby="toughTitle" hidden>
+  <div class="lcard">
+    <div class="lhead"><div><div class="tag">Test your knowledge</div><h2 id="toughTitle">Tough spots</h2></div><button class="btn ghost lclose" id="toughClose" type="button" aria-label="Close">✕</button></div>
+    <div class="lbody"><p class="note" style="margin-top:0">Hand-picked spots with tricky rules. Each one takes you straight to the spot; the explanation of what makes it tricky comes at the end of the flight.</p><div id="toughList"></div></div>
+  </div>
+</div>
 <div id="learn" role="dialog" aria-modal="true" aria-labelledby="learnTitle" hidden>
   <div class="lcard">
     <div class="lhead"><div><div class="tag">Before you launch</div><h2 id="learnTitle">Airspace basics</h2></div><button class="btn ghost lclose" id="learnClose" type="button" aria-label="Close">✕</button></div>
@@ -1038,7 +1054,7 @@ let tapSeq=0;
 async function retryElev(){ const my=tapSeq, P=pick; for(const wait of [1500,4000,8000]){ await new Promise(r=>setTimeout(r,wait)); if(my!==tapSeq||pick!==P||!P.raw||P.A.eOk) return;
   const v=await getElev(P.lat,P.lon); if(my!==tapSeq||pick!==P||P.A.eOk) return;
   if(v!==null){ P.raw.e=v; if(!P.raw.err) await checkVignettes(P.raw,P.lat,P.lon); if(my!==tapSeq||pick!==P) return; P.A=computeA(P.lat,P.lon,v,P.raw); P.A.eOk=true; showSpot(P.raw); return; } } }
-async function onTap(x,y){ if(playing) return; const [lon,lat]=fromPx(x,y); S.chal=0; $('challenge').hidden=true; return pickSpot(lat,lon); }
+async function onTap(x,y){ if(playing) return; const [lon,lat]=fromPx(x,y); S.tough=null; S.chal=0; $('challenge').hidden=true; return pickSpot(lat,lon); }
 async function pickSpot(lat,lon){
   if(playing) return; const t=$('mapToast');
   if(lat<24||lat>50||lon<-126||lon>-65){ t.textContent='That spot is outside the lower 48. Tap inside the chart.'; return; }
@@ -1047,7 +1063,9 @@ async function pickSpot(lat,lon){
   await new Promise(r=>setTimeout(r,250)); if(my!==tapSeq) return;
   const raw=await loadRaw(lat,lon); if(my!==tapSeq) return;
   if(!raw.err&&raw.e!==null){ $('spotInfo').textContent='Checking the chart for magenta vignettes…'; await checkVignettes(raw,lat,lon); if(my!==tapSeq) return; }
-  const eKnown=raw.e!==null; pick.raw=raw; pick.A=computeA(lat,lon,eKnown?raw.e:0,raw); pick.A.eOk=eKnown; showSpot(raw);
+  const eKnown=raw.e!==null; pick.raw=raw; pick.A=computeA(lat,lon,eKnown?raw.e:0,raw); pick.A.eOk=eKnown;
+  if(S.tough&&S.tough.key&&Math.abs(S.tough.lat-lat)<1e-4&&Math.abs(S.tough.lon-lon)<1e-4) pick.A=applyKey(pick.A,S.tough.key);
+  showSpot(raw);
 }
 function showSpot(raw){
   const A=pick.A; $('stackBox').hidden=false;
@@ -1067,6 +1085,7 @@ function buildReport(){ const P=pick; if(!P||!P.A) return 'No spot picked yet.';
     'Stack: '+A.bands.map(b=>b.cls+' '+(b.loRef==='SFC'?'SFC':b.loRef==='AGL'?Math.round(b.lo-A.e)+' AGL':Math.round(b.lo))+'-'+(b.open?'up':b.hiRef==='AGL'?Math.round(b.hi-A.e)+' AGL':Math.round(b.hi))).join(', '),
     'Flags: near4='+!!A.near4+' veil='+!!A.veil+' underB='+(A.underB||'-')+' cCeil='+(A.cCeil||'-')+(raw.vUnsure?' VIGNETTE-UNSURE':''),
     $('dataNote').textContent];
+  L.push('Answer key: '+JSON.stringify({e:A.e,bands:A.bands.map(b=>{ const o={cls:b.cls,lo:Math.round(b.lo),loRef:b.loRef,hi:Math.round(b.hi),hiRef:b.hiRef}; if(b.open) o.open=true; return o; }),near4:!!A.near4,veil:!!A.veil,underB:A.underB,cCeil:A.cCeil,sua:A.sua?{kind:A.sua.kind,name:A.sua.name}:null}));
   const lg=(S.log||[]).filter(x=>x.startsWith('WRONG')); if(lg.length) L.push('Missed answers this flight:',...lg.slice(-8));
   L.push('Device: '+navigator.userAgent.replace(/\s+/g,' ').slice(0,140),'Time: '+new Date().toISOString()); return L.join('\n'); }
 $('reportBtn').onclick=async()=>{ const t=buildReport(), m=$('reportMsg');
@@ -1669,6 +1688,9 @@ function endGame(){
   el.innerHTML='<div class="endcard"><div class="tag">Mission complete</div><div class="rank"><i>★</i> '+rk+'</div><div class="bigscore" id="bigScore">0</div><div class="bigsub">final score</div>'+chal+best
     +'<div class="stats"><div style="animation-delay:1.9s"><b>'+S.ok+'/'+S.tot+'</b><span>correct</span></div><div style="animation-delay:2s"><b>'+Math.round(pct*100)+'%</b><span>accuracy</span></div><div style="animation-delay:2.1s"><b>×'+S.best+'</b><span>best combo</span></div></div>'
     +'<div class="res">'+rows+'</div><div class="endbtns"><button class="btn" id="again">Fly this spot again</button><button class="btn ghost" id="newspot">Pick another spot</button><button class="btn ghost" id="share">Challenge a friend</button></div><div class="endbtns"><label class="note" for="shareName" style="align-self:center">Your name for the challenge</label><input type="text" id="shareName" maxlength="20" autocomplete="nickname" placeholder="optional" style="max-width:180px;min-height:38px"></div><p class="note" id="shareMsg"></p></div>';
+  if(S.tough){ const t=S.tough, d=toughDone(); if(!d[t.id]||S.score>d[t.id]){ d[t.id]=S.score; try{ localStorage.setItem('rs_tough',JSON.stringify(d)); }catch(e){} }
+    el.querySelector('.endcard').insertAdjacentHTML('beforeend','<div class="whycard"><h3>Why this spot is tricky</h3>'+(t.why||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div><div class="endbtns"><button class="btn ghost" id="moreTough" type="button">More tough spots</button></div>');
+    $('moreTough').onclick=()=>{ renderTough(); $('tough').hidden=false; }; }
   $('again').onclick=()=>launch(); $('newspot').onclick=toMap; $('share').onclick=shareSpot; try{ $('shareName').value=localStorage.getItem('rs_name')||''; }catch(e){} updScore();
   /* the score counts up with a ticking sound, then a victory fanfare */
   const target=S.score, bs=$('bigScore'), dur=reduce?0:1700, t0=performance.now(); let lastTick=0;
@@ -1728,6 +1750,32 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
       +'<div class="cc-at">'+(at?'Same spot: near '+esc(at.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase())):'Same spot, same airspace. Your turn.')+'</div>';
     const pt=$('paneTitle'); if(pt){ const t=$('tapline'); pt.insertBefore(card,t); t.textContent=t.textContent.replace('to begin','to accept'); } }
   V.s=Math.min(V.max,Math.max(V.min,scaleForNM(30,lat))); V.cx=wxf(lon); V.cy=wyf(lat); sizeChart(); draw(); pickSpot(lat,lon); })();
+/* ---------- Tough spots ----------
+   Hand-picked spots with tricky rules. Each entry:
+   {id:'harrisburg', title:'Under the shelf near Harrisburg', lat:40.142, lon:-76.837,
+    why:['First paragraph about the trap.','Second paragraph: the rule.'],
+    key:{...}  // optional verified answer key: copy the "Answer key" line from a problem report; it then overrides the live data at this spot
+   } */
+const TOUGH=[];
+function toughDone(){ try{ return JSON.parse(localStorage.getItem('rs_tough')||'{}')||{}; }catch(e){ return {}; } }
+function renderTough(){ const L=$('toughList'), done=toughDone();
+  if(!TOUGH.length){ L.innerHTML='<p class="note">No tough spots yet. Your instructor is putting the first ones together.</p>'; return; }
+  L.innerHTML=TOUGH.map((t,i)=>'<button class="tspot'+(done[t.id]?' done':'')+'" type="button" data-i="'+i+'"><span class="tn">'+(done[t.id]?'✓':(i+1))+'</span><span class="tt">'+esc(t.title)+'</span><span class="ts">'+(done[t.id]?'best '+FT(done[t.id]):'')+'</span></button>').join(''); }
+function startTough(i){ const t=TOUGH[i]; if(!t) return; $('tough').hidden=true; S.chal=0; $('challenge').hidden=true; S.tough=t;
+  const intro=$('intro'); if(intro&&!intro.classList.contains('out')){ const g=$('goMap'); if(g) g.click(); }
+  if(playing) toMap(); V.s=Math.min(V.max,Math.max(V.min,scaleForNM(12,t.lat))); V.cx=wxf(t.lon); V.cy=wyf(t.lat); clampView&&clampView(); draw(); pickSpot(t.lat,t.lon);
+  const c=$('challenge'); c.hidden=false; c.className='chal'; c.innerHTML='<div class="chal-h">Tough spot '+(i+1)+'</div><div class="chal-s">'+esc(t.title)+'. Read the chart carefully, then launch.</div>';
+  $('left').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); }
+/* a verified answer key replaces the live data at that spot */
+function applyKey(A,key){ if(!key) return A; const B=Object.assign({},A,{bands:key.bands.map(b=>({...b})),near4:!!key.near4,veil:!!key.veil,underB:key.underB==null?null:key.underB,cCeil:key.cCeil==null?null:key.cCeil,sua:key.sua||null,keyed:true});
+  if(key.e!=null){ B.e=key.e; B.eOk=true; } B.found=(A.found||[]).concat(['Verified answer key in use for this tough spot']); return B; }
+(function(){ const T=$('tough'); let back=null;
+  const open=ev=>{ back=document.activeElement; renderTough(); T.hidden=false; $('toughClose').focus(); if(ev) ev.stopPropagation(); };
+  const close=()=>{ T.hidden=true; if(back&&back.focus) back.focus({preventScroll:true}); };
+  T.addEventListener('click',ev=>{ if(ev.target===T) return close(); const b=ev.target.closest('.tspot'); if(b) startTough(+b.dataset.i); });
+  $('toughClose').onclick=close; addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&!T.hidden) close(); });
+  ['toughIntro','toughMap'].forEach(id=>{ const b=$(id); if(b) b.addEventListener('click',open); });
+})();
 /* ---------- Airspace basics ---------- */
 (function(){ const L=$('learn'); let back=null;
   const show=t=>{ L.querySelectorAll('.ltabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t))); L.querySelectorAll('.lbody section').forEach(s=>s.hidden=s.dataset.p!==t); L.querySelector('.lbody').scrollTop=0; };
