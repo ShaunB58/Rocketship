@@ -153,6 +153,16 @@ input[type=text],select{width:100%;font:16px var(--f-body);padding:11px 12px;bor
 .tcw span{font-size:13px;line-height:1.4}
 @keyframes tcw{0%{background:#c62f2f}100%{background:#ff8a1f;color:#1b0b00}}
 @media(prefers-reduced-motion:reduce){.tcw{animation:none}}
+.chalcard{margin:22px auto 0;max-width:340px;text-align:center;padding:16px 18px 14px;border-radius:14px;background:rgba(6,14,34,.72);border:2px solid #ffd45e;box-shadow:0 0 0 4px rgba(255,212,94,.15),0 12px 40px rgba(0,0,0,.4);color:#fff;animation:pop .7s .3s both}
+.cc-tag{font:800 12px var(--f-display);letter-spacing:.18em;text-transform:uppercase;color:#ffd45e}
+.cc-who{margin-top:6px;font-size:15px;opacity:.9}
+.cc-score{font:800 52px/1.05 var(--f-display);color:#ffd45e;font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(255,180,40,.45)}
+.cc-row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.cc-row span{font:600 12px var(--f-mono);padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.12)}
+.cc-at{margin-top:8px;font-size:13px;opacity:.85}
+.chal{margin-bottom:10px;padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,#2a1d00,#3b2a05);border:1.5px solid #ffd45e;color:#fff}
+.chal-h{font:800 13px var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:#ffd45e}
+.chal-s{font-size:14px;margin-top:2px}
 .endcard{text-align:center}
 .endcard .res{text-align:left;margin:14px 0 6px}
 .endcard .res>*{animation:rowIn .45s ease both}
@@ -1282,6 +1292,7 @@ function drawFlight(){
   const sw=narrow?108:136, sx=W-12-sw; rr(sx,12,sw,56,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle='rgba(255,212,94,.7)'; c.stroke();
   c.textAlign='right'; c.fillStyle='#d9c27a'; c.font='500 10px '+mono; c.fillText('SCORE',sx+sw-12,29); c.fillStyle='#ffd45e'; c.font='700 '+(narrow?22:28)+'px '+disp; c.fillText(FT(Math.round(G.ds)),sx+sw-12,56);
   if(S.t0&&!G.finale&&S.qs&&S.qs.length){ const t=qSecs(), bn=bonusAt(t), tw2=narrow?142:130, tx=Math.round(W/2-tw2/2), ty=narrow?H-56:12; if(narrow||(tx>12+hw+8&&tx+tw2<sx-8)){ rr(tx,ty,tw2,44,10); c.fillStyle='rgba(6,14,34,.82)'; c.fill(); c.strokeStyle=bn>0?'rgba(125,255,176,.7)':'rgba(143,176,224,.5)'; c.stroke(); c.textAlign='center'; c.fillStyle='#fff'; c.font='700 '+(narrow?18:22)+'px '+disp; c.fillText(fmtT(t),tx+tw2/2,ty+28); c.fillStyle=bn>0?'#7dffb0':'#8fb0e0'; c.font='500 10px '+mono; c.fillText(bn>0?'SPEED BONUS +'+bn:'TAKE YOUR TIME',tx+tw2/2,ty+40); } }
+  if(S.chal&&!G.finale){ const ty2=S.streak>1?104:74, beat=S.score>S.chal; rr(sx,ty2,sw,22,7); c.fillStyle=beat?'rgba(34,163,90,.95)':'rgba(6,14,34,.82)'; c.fill(); c.fillStyle=beat?'#fff':'#ffd45e'; c.font='700 12px '+disp; c.textAlign='center'; c.fillText(beat?'BEAT '+S.chalWho.toUpperCase().slice(0,10)+'!':'TO BEAT '+FT(S.chal),sx+sw/2,ty2+15); }
   if(S.streak>1){ rr(sx,74,sw,24,8); c.fillStyle='rgba(228,87,46,.92)'; c.fill(); c.fillStyle='#fff'; c.font='700 13px '+disp; c.textAlign='center'; c.fillText('COMBO ×'+S.streak+' · '+mult(S.streak).toFixed(1)+'x',sx+sw/2,91); }
 }
 function loop(t){ if(!G.active) return; drawGauge(t); if(flight&&!review) drawFlight(); requestAnimationFrame(loop); }
@@ -1626,8 +1637,10 @@ async function submit(){
   if(innerWidth<900){ const mi=S.idx, mr=S.round; setTimeout(()=>{ if(S.idx!==mi||S.round!==mr||!G.active) return; const fbs=$('qpanel').querySelectorAll('.fb.ok,.fb.no'); if(fbs.length) fbs[fbs.length-1].scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); },reduce?0:1500); }
   $('next').onclick=()=>{ if(!last){S.idx++; showQ();} else { S.done[S.round]=true; SFX.fanfare(); S.lastClear=starsFor(S.round); if(S.round<4){S.round++; startRound();} else endGame(); } };
 }
-function shareUrl(){ const A=S.A; return (/^https?:/.test(location.protocol)?location.origin+location.pathname:'https://shaunb58.github.io/Rocketship/')+'#spot='+A.lat.toFixed(4)+','+A.lon.toFixed(4)+'&beat='+S.score; }
-async function shareSpot(){ const u=shareUrl(), m=$('shareMsg'), txt='I scored '+S.score+' on The Rocketship Aviation Game from this spot. Can you beat it?';
+function shareUrl(){ const A=S.A, nm=(($('shareName')||{}).value||'').trim().replace(/[^A-Za-z0-9 .'-]/g,'').slice(0,20), acc=S.tot?Math.round(S.ok/S.tot*100):0, place=(A.arp&&A.arp.name)||'';
+  try{ if(nm) localStorage.setItem('rs_name',nm); }catch(e){}
+  return (/^https?:/.test(location.protocol)?location.origin+location.pathname:'https://shaunb58.github.io/Rocketship/')+'#spot='+A.lat.toFixed(4)+','+A.lon.toFixed(4)+'&beat='+S.score+'&acc='+acc+'&cb='+S.best+(nm?'&from='+encodeURIComponent(nm):'')+(place?'&at='+encodeURIComponent(String(place).slice(0,40)):''); }
+async function shareSpot(){ const u=shareUrl(), m=$('shareMsg'), txt='I scored '+FT(S.score)+' ('+rankFor(S.tot?S.ok/S.tot:0)+') on The Rocketship Aviation Game from this spot. Can you beat it?';
   try{ if(navigator.share){ await navigator.share({title:'The Rocketship Aviation Game',text:txt,url:u}); return; } }catch(x){ if(x&&x.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(txt+' '+u); m.textContent='Link copied. Paste it to your friend.'; }catch(x){ m.innerHTML='Copy this link: <input readonly value="'+u+'" style="width:100%" onclick="this.select()">'; } }
 function rankFor(p){ return p>=.97?'Airline Captain':p>=.87?'Airline First Officer':p>=.75?'Commercial Pilot':p>=.6?'Private Pilot':'Student Pilot'; }
@@ -1649,12 +1662,12 @@ function endGame(){
   const pct=S.tot?S.ok/S.tot:0, rk=rankFor(pct), prev=bestFor(S.A,S.score), isBest=S.score>prev;
   $('screenGame').classList.add('hidden-screen'); const el=$('screenEnd'); el.classList.remove('hidden-screen'); $('prog').style.width='100%';
   const rows=S.per.map((p,i)=>'<div style="animation-delay:'+(2.1+i*.12)+'s">'+CATS[i].name+'</div><div class="pill" style="animation-delay:'+(2.1+i*.12)+'s">'+starsFor(i)+'  '+p.ok+' / '+p.n+'</div>').join('');
-  const chal=S.chal?(S.score>S.chal?'<div class="ribbon">You beat your friend\'s '+FT(S.chal)+'!</div>':'<div class="ribbon alt">Your friend\'s score to beat: '+FT(S.chal)+'</div>'):'';
+  const chal=S.chal?(S.score>S.chal?'<div class="ribbon">You beat '+esc(S.chalWho||'your friend')+'\'s '+FT(S.chal)+'!</div>':'<div class="ribbon alt">'+esc(S.chalWho||'Your friend')+'\'s score to beat: '+FT(S.chal)+' (you were '+FT(S.chal-S.score)+' short)</div>'):'';
   const best=isBest&&prev?'<div class="ribbon">New best for this airspace! Old best '+FT(prev)+'</div>':(!isBest&&prev?'<div class="ribbon alt">Your best for this airspace: '+FT(prev)+'</div>':'');
   el.innerHTML='<div class="endcard"><div class="tag">Mission complete</div><div class="rank"><i>★</i> '+rk+'</div><div class="bigscore" id="bigScore">0</div><div class="bigsub">final score</div>'+chal+best
     +'<div class="stats"><div style="animation-delay:1.9s"><b>'+S.ok+'/'+S.tot+'</b><span>correct</span></div><div style="animation-delay:2s"><b>'+Math.round(pct*100)+'%</b><span>accuracy</span></div><div style="animation-delay:2.1s"><b>×'+S.best+'</b><span>best combo</span></div></div>'
-    +'<div class="res">'+rows+'</div><div class="endbtns"><button class="btn" id="again">Fly this spot again</button><button class="btn ghost" id="newspot">Pick another spot</button><button class="btn ghost" id="share">Challenge a friend</button></div><p class="note" id="shareMsg"></p></div>';
-  $('again').onclick=()=>launch(); $('newspot').onclick=toMap; $('share').onclick=shareSpot; updScore();
+    +'<div class="res">'+rows+'</div><div class="endbtns"><button class="btn" id="again">Fly this spot again</button><button class="btn ghost" id="newspot">Pick another spot</button><button class="btn ghost" id="share">Challenge a friend</button></div><div class="endbtns"><label class="note" for="shareName" style="align-self:center">Your name for the challenge</label><input type="text" id="shareName" maxlength="20" autocomplete="nickname" placeholder="optional" style="max-width:180px;min-height:38px"></div><p class="note" id="shareMsg"></p></div>';
+  $('again').onclick=()=>launch(); $('newspot').onclick=toMap; $('share').onclick=shareSpot; try{ $('shareName').value=localStorage.getItem('rs_name')||''; }catch(e){} updScore();
   /* the score counts up with a ticking sound, then a victory fanfare */
   const target=S.score, bs=$('bigScore'), dur=reduce?0:1700, t0=performance.now(); let lastTick=0;
   const step=now=>{ const k=dur?Math.min(1,(now-t0)/dur):1, e=1-Math.pow(1-k,3); bs.textContent=FT(Math.round(target*e)); if(now-lastTick>70&&k<1){ SFX.tick(); lastTick=now; } if(k<1) requestAnimationFrame(step); else SFX.victory(); };
@@ -1703,7 +1716,15 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ _cc.c
 sizeChart(); home(); draw(); updStatus();
 if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
 (function(){ const m=location.hash.match(/spot=(-?\d+\.?\d*),(-?\d+\.?\d*)/); if(!m) return; const lat=+m[1], lon=+m[2]; if(!(lat>=24&&lat<=50&&lon>=-126&&lon<=-65)) return;
-  const b=location.hash.match(/beat=(\d+)/); if(b){ S.chal=+b[1]; const c=$('challenge'); c.hidden=false; c.textContent='A friend challenged you: beat '+S.chal+' points from this spot.'; }
+  const b=location.hash.match(/beat=(\d+)/); if(b){ S.chal=+b[1]; const g=k=>{ const x=location.hash.match(new RegExp('[#&]'+k+'=([^&]*)')); try{ return x?decodeURIComponent(x[1]):''; }catch(e){ return ''; } };
+    const who=g('from').replace(/[^A-Za-z0-9 .'-]/g,'').slice(0,20)||'A friend', acc=Math.min(100,+g('acc')||0), cb=Math.min(99,+g('cb')||0), at=g('at').replace(/[<>&"]/g,'').slice(0,40);
+    S.chalWho=who; const rk=acc?rankFor(acc/100):'';
+    const c=$('challenge'); c.hidden=false; c.className='chal'; c.innerHTML='<div class="chal-h">⚔ Challenge from '+esc(who)+'</div><div class="chal-s">Beat <b>'+FT(S.chal)+'</b> points'+(at?' near '+esc(at.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase())):' from this spot')+(rk?' · '+esc(rk):'')+'</div>';
+    const card=document.createElement('div'); card.className='chalcard';
+    card.innerHTML='<div class="cc-tag">⚔ Incoming challenge</div><div class="cc-who">'+esc(who)+' dares you to beat</div><div class="cc-score">'+FT(S.chal)+'</div>'
+      +'<div class="cc-row">'+(rk?'<span>'+esc(rk)+'</span>':'')+(acc?'<span>'+acc+'% accuracy</span>':'')+(cb?'<span>best combo ×'+cb+'</span>':'')+'</div>'
+      +'<div class="cc-at">'+(at?'Same spot: near '+esc(at.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase())):'Same spot, same airspace. Your turn.')+'</div>';
+    const pt=$('paneTitle'); if(pt){ const t=$('tapline'); pt.insertBefore(card,t); t.textContent=t.textContent.replace('to begin','to accept'); } }
   V.s=Math.min(V.max,Math.max(V.min,scaleForNM(30,lat))); V.cx=wxf(lon); V.cy=wyf(lat); sizeChart(); draw(); pickSpot(lat,lon); })();
 /* ---------- Airspace basics ---------- */
 (function(){ const L=$('learn'); let back=null;
@@ -1719,7 +1740,7 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
 (function(){
   const intro=$('intro'), cvI=$('introCv'), ic=cvI.getContext('2d'); let w=0,h=0,on=true,pane=0;
   const fine=matchMedia('(hover:hover) and (pointer:fine)').matches;
-  $('tapline').textContent=(fine?'CLICK':'TAP')+' anywhere to begin';
+  $('tapline').textContent=(fine?'CLICK':'TAP')+' anywhere to '+(S.chal?'accept the challenge':'begin');
   document.body.style.overflow='hidden';
   const stars=Array.from({length:130},()=>({x:Math.random(),y:Math.random()*.8,r:Math.random()*1.6+.4,ph:Math.random()*6.28}));
   /* soft nebula glows far behind, and satellites drifting past for a sense of speed */
