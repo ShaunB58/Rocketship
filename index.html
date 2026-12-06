@@ -297,7 +297,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
   <div class="lcard">
     <div class="lhead"><div><div class="tag">Before you launch</div><h2 id="learnTitle">Airspace basics</h2></div><button class="btn ghost lclose" id="learnClose" type="button" aria-label="Close">✕</button></div>
     <div class="ltabs" role="tablist">
-      <button role="tab" data-t="air" aria-selected="true">Airspace</button><button role="tab" data-t="wx">VFR weather</button><button role="tab" data-t="spd">Speed</button><button role="tab" data-t="eqp">Equipment</button><button role="tab" data-t="ent">Entry</button><button role="tab" data-t="msa">Safe altitudes</button>
+      <button role="tab" data-t="air" aria-selected="true">Airspace</button><button role="tab" data-t="wx">VFR weather</button><button role="tab" data-t="spd">Speed</button><button role="tab" data-t="eqp">Equipment</button><button role="tab" data-t="ent">Entry</button><button role="tab" data-t="sua">Special use</button><button role="tab" data-t="msa">Safe altitudes</button>
     </div>
     <div class="lbody">
       <section data-p="air">
@@ -366,6 +366,18 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
       <section data-p="ent" hidden>
         <h3>Entry requirements <span class="ref">FAR 91.129–91.135</span></h3>
         <ul class="mem"><li><b>A</b> IFR flight plan and ATC clearance.</li><li><b>B</b> An ATC clearance: "Cleared into the Class Bravo".</li><li><b>C</b> Two-way radio communication established: ATC replies using your call sign.</li><li><b>D</b> Two-way radio communication established, same as Class C.</li><li><b>E and G</b> Nothing required for VFR.</li></ul>
+      </section>
+      <section data-p="sua" hidden>
+        <h3>Special use airspace <span class="ref">FAR 91.133, AIM 3-4</span></h3>
+        <p>Special use airspace sits on top of the normal airspace class. It's charted with a name like <code>R-6406A</code> or <code>GANDY MOA</code>; its altitudes and times of use are in the table in the chart's margin, not on the map itself.</p>
+        <table class="lt"><thead><tr><th>Type</th><th>Charted as</th><th>To enter (when active)</th></tr></thead><tbody>
+          <tr><td>Prohibited</td><td>P-56, blue hatched line</td><td>No entry</td></tr>
+          <tr><td>Restricted</td><td>R-6406A, blue hatched line</td><td>Permission from the controlling agency</td></tr>
+          <tr><td>Military Operations Area</td><td>GANDY MOA, magenta hatched line</td><td>No permission needed; use caution and check its status</td></tr>
+          <tr><td>Alert</td><td>A-211, magenta hatched line</td><td>No permission needed; be extra alert</td></tr>
+          <tr><td>Warning</td><td>W-386, blue hatched line, offshore</td><td>No permission needed; use caution</td></tr>
+        </tbody></table>
+        <p class="note">In the game, special use airspace adds one extra Entry question: assume the area is active and say what it takes to go in. TFRs change daily and are not on the sectional, so they are not in the game.</p>
       </section>
       <section data-p="msa" hidden>
         <h3>Minimum safe altitudes <span class="ref">FAR 91.119</span></h3>
@@ -646,6 +658,13 @@ const CATS=[{id:'air',name:'1 · Airspace'},{id:'vfr',name:'2 · VFR weather'},{
 /* ---------- Chart: FAA sectional tiles drawn on a canvas ---------- */
 const TILE_URL='https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/VFR_Sectional/MapServer/tile/{z}/{y}/{x}';
 const AIRSPACE_URL='https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Class_Airspace/FeatureServer/0/query';
+const SUA_URL='https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/Special_Use_Airspace/FeatureServer/0/query';
+/* special use airspace at a spot: which kind it is, read from the FAA type field or the charted name (R-6406A, GANDY MOA, P-56...) */
+function suaKind(a){ const nm=String(gk(a,'NAME')||'').toUpperCase().trim(), tc=String(gk(a,'TYPE_CODE')||gk(a,'TYPE')||'').toUpperCase().trim();
+  if(tc==='P'||/^P-?\d/.test(nm)) return 'P'; if(tc==='R'||/^R-?\d/.test(nm)) return 'R'; if(tc==='MOA'||/\bMOA\b/.test(nm)) return 'MOA';
+  if(tc==='A'||/^A-?\d/.test(nm)) return 'A'; if(tc==='W'||/^W-?\d/.test(nm)) return 'W'; return null; }
+async function qSUA(geo){ const u=SUA_URL+'?'+new URLSearchParams({f:'json',where:'1=1',geometry:geo,geometryType:'esriGeometryPoint',inSR:'4326',outSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:'*',returnGeometry:'true',maxAllowableOffset:'0.003'});
+  const r=await fetchT(u,9000); if(!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); if(j.error) throw new Error(j.error.message||'error'); return j.features||[]; }
 const MAX_NATIVE=12, MIN_Z=8; /* FAA sectional service only has levels 8-12 */
 const cv=$('chart'),cx=cv.getContext('2d'); let W=0,H=0,dpr=1,fmd=1.25,FBOT=0;
 const V={cx:0,cy:0,s:1,min:1,max:1};
@@ -833,12 +852,14 @@ async function getElev(lat,lon){
 }
 async function loadRaw(lat,lon){
   const geo=lon.toFixed(6)+','+lat.toFixed(6);
-  const [e,pt,vl,ap]=await Promise.all([
+  const [e,pt,vl,ap,su]=await Promise.all([
     getElev(lat,lon),
     qAir({where:'1=1',geometry:geo,returnGeometry:'true',maxAllowableOffset:'0.003'}).catch(x=>x),
     qVeil(lat,lon).catch(x=>x),
-    fetchT(APT_URL+'?'+new URLSearchParams({f:'json',where:'PRIVATEUSE=0',geometry:geo,geometryType:'esriGeometryPoint',inSR:'4326',outSR:'4326',spatialRel:'esriSpatialRelIntersects',distance:'18520',units:'esriSRUnit_Meter',outFields:'IDENT,ICAO_ID,NAME',returnGeometry:'true',resultRecordCount:'60'}),9000).then(r=>r.json()).then(j=>j.features||[]).catch(x=>null)]);
-  return {e,pt:(pt instanceof Error)?[]:pt,err:(pt instanceof Error)?pt.message:null,veil:(vl instanceof Error)?[]:vl,apt:ap||[],aptOk:ap!==null};
+    fetchT(APT_URL+'?'+new URLSearchParams({f:'json',where:'PRIVATEUSE=0',geometry:geo,geometryType:'esriGeometryPoint',inSR:'4326',outSR:'4326',spatialRel:'esriSpatialRelIntersects',distance:'18520',units:'esriSRUnit_Meter',outFields:'IDENT,ICAO_ID,NAME',returnGeometry:'true',resultRecordCount:'60'}),9000).then(r=>r.json()).then(j=>j.features||[]).catch(x=>null),
+    qSUA(geo).catch(x=>x)
+  ]);
+  return {e,sua:(su instanceof Error)?null:su,pt:(pt instanceof Error)?[]:pt,err:(pt instanceof Error)?pt.message:null,veil:(vl instanceof Error)?[]:vl,apt:ap||[],aptOk:ap!==null};
 }
 const ftxt=(b,e,hi)=>{ if(hi){ if(b.open) return 'unlimited'; return b.hiRef==='AGL'?Math.round(b.hi-e)+' AGL':String(Math.round(b.hi)); } return b.loRef==='SFC'?'SFC':(b.loRef==='AGL'?Math.round(b.lo-e)+' AGL':String(Math.round(b.lo))); };
 const nmN=x=>String(x||'').toUpperCase().replace(/\s+CLASS\s+[A-E]\d?\s*$/,'').replace(/\bAIRPORT\b/g,'').replace(/[^A-Z0-9]+/g,' ').trim();
@@ -866,6 +887,9 @@ function computeA(lat,lon,e,raw){
   A.underB=A.inB?null:shelf;
   vols.push({cls:'E',lo:e+1200,loRef:'AGL',hi:18000,hiRef:'MSL'},{cls:'A',lo:18000,loRef:'MSL',hi:60000,hiRef:'MSL'},{cls:'E',lo:60000,loRef:'MSL',hi:70000,hiRef:'MSL'});
   A.bands=buildStack(vols,e);
+  /* special use airspace over the spot: keep the most restrictive one for the entry question */
+  A.sua=null; if(raw.sua){ const rank={P:3,R:2,MOA:1,A:1,W:1}; for(const f of raw.sua){ const k=suaKind(f.attributes||{}); if(!k) continue; const nm=String(gk(f.attributes||{},'NAME')||'').trim();
+      A.found.push('Special use: '+nm+' ('+k+')'); if(!A.sua||rank[k]>rank[A.sua.kind]) A.sua={kind:k,name:nm,rings:f.geometry&&f.geometry.rings}; } }
   /* Tower closed: only when the FAA data shows, at this very spot, a Class E surface area (E2) for the same airport as the Class D.
      Then the after-hours airspace is certain: the Class D drops away and Class E reaches the surface. Anything less clear: no tower-closed version. */
   const dF=raw.pt.filter(f=>f.__vol&&f.__vol.cls==='D'&&f.__vol.loRef==='SFC'), isE2=f=>/CLASS[_ ]E2\b/.test((String(gk(f.attributes||{},'LOCAL_TYPE')||'')+' '+String(gk(f.attributes||{},'NAME')||'')).toUpperCase());
@@ -1308,7 +1332,7 @@ function mkRuns(cat,segs,A){
 function buildQs(){
   const cat=CATS[S.round].id, raw=segsFor(cat,S.A), runs=mkRuns(cat,raw,S.A), qs=[];
   if(cat==='air'){ qs.push({kind:'surface',i:0}); for(let i=0;i<runs.length-1;i++) qs.push({kind:'change',i}); }
-  else { qs.push({kind:cat,i:0,first:true}); for(let i=0;i<runs.length-1;i++) qs.push({kind:cat,i,first:false}); }
+  else { qs.push({kind:cat,i:0,first:true}); if(cat==='ent'&&S.A.sua) qs.push({kind:'sua',i:0,first:true}); for(let i=0;i<runs.length-1;i++) qs.push({kind:cat,i,first:false}); }
   S.raw=raw; S.segs=runs; S.qs=qs; S.idx=0; S.res=[];
 }
 function startRound(){
@@ -1351,6 +1375,7 @@ function ruleTarget(q){
   if(seg.cls==='E'&&seg.lo>=Math.max(10000,e+2500)) return {note:'At or above 10,000 ft MSL (and more than 2,500 ft above the ground) you need a transponder and ADS-B Out. This is a rule, not a line on the chart.'};
   return undefined; }
 function chartTarget(q){
+  if(q.kind==='sua'){ const s2=S.A.sua; return s2&&s2.rings?{rings:s2.rings,label:s2.name+': '+{P:'prohibited',R:'restricted, permission when active',MOA:'MOA, use caution',A:'alert area, use caution',W:'warning area, use caution'}[s2.kind]}:null; }
   { const rt=ruleTarget(q); if(rt!==undefined) return rt; }
   const A=S.A, e=A.e, isAir=CATS[S.round].id==='air', run=S.segs[q.i], nx=S.segs[q.i+1];
   const seg=isAir?run:((q.first?run:nx).rep||run), feats=(pick&&pick.raw&&pick.raw.pt)||[];
@@ -1405,6 +1430,8 @@ function showQ(){ HL=null;
     body=(first?'':altF)+'<div class="field"><span class="legendlabel">Required equipment</span></div>'+[['radio','Two-way radio'],['xpdr','Mode C transponder'],['adsb','ADS-B Out']].map(o=>'<label class="opt"><input type="checkbox" name="eq" value="'+o[0]+'"><span>'+o[1]+'</span></label>').join('')+'<p class="note" style="margin:0">Leave all unchecked if nothing is required.</p>'; }
   else if(q.kind==='ent'){ text=(first?'How do you enter the airspace at the surface here under VFR?':'As you climb, at what altitude does the entry requirement change, and what is required above that altitude?')+tw;
     body=(first?'':altF)+'<div class="field"><span class="legendlabel">Entry requirement</span></div>'+[['clr','Hear “cleared into the Class B” with your tail number'],['comm','Establish two-way radio communication: ATC or Tower replies using your tail number'],['ifr','IFR flight plan and an ATC clearance (VFR not allowed)'],['none','Nothing required']].map(o=>'<label class="opt"><input type="radio" name="en" value="'+o[0]+'"><span>'+o[1]+'</span></label>').join(''); }
+  if(q.kind==='sua'){ text='Special use airspace sits over your spot. Find it on the chart. Assuming it is active, what does it take to fly into it under VFR?';
+    body='<div class="field"><span class="legendlabel">To enter the special use airspace</span></div>'+shuf([['no','You can\'t: flight there is prohibited'],['perm','Permission from the controlling agency before entering'],['caution','No permission needed, but use extra caution'],['comm','Establish two-way radio communication, like Class D']]).map(o=>'<label class="opt"><input type="radio" name="su" value="'+o[0]+'"><span>'+o[1]+'</span></label>').join(''); }
   $('qpanel').innerHTML=head+'<div class="qtext">'+text+'</div>'+body+'<div class="toast" id="qtoast" role="status"></div><div><button class="btn" id="submit">FIRE ▲</button></div>';
   if(q.kind==='vfr'){ const v=$('f_vis'), c=$('f_cc');
     v.addEventListener('change',()=>{ if(v.value==='na') c.value='na'; else if(c.value==='na') c.value=''; });
@@ -1437,6 +1464,15 @@ function gradeBase(q){
   if(q.kind==='eqp'){ const got=[...document.querySelectorAll('input[name=eq]:checked')].map(i=>i.value).sort().join(','); const r=equipRule(seg,A);
     const names={radio:'Two-way radio',xpdr:'Mode C transponder',adsb:'ADS-B Out'};
     return {ok:got===[...r].sort().join(','), exp:r.length?r.map(k=>names[k]).join(' + '):'No equipment required', why:equipWhy(seg,A)}; }
+  if(q.kind==='sua'){ const el=document.querySelector('input[name=su]:checked'); if(!el) return null; const s2=A.sua, k=s2.kind;
+    const good=k==='P'?['no','perm']:k==='R'?['perm']:['caution'];
+    const exp={P:'No entry: prohibited area',R:'Permission from the controlling agency',MOA:'No permission needed, use extra caution',A:'No permission needed, use extra caution',W:'No permission needed, use extra caution'}[k];
+    const why={P:s2.name+' is a Prohibited Area (P-). Flight there is not allowed; the rare exceptions need permission from the using agency (FAR 91.133).',
+      R:s2.name+' is a Restricted Area (R-). When it is active you need permission from the controlling agency before entering (FAR 91.133). Its altitudes and times of use are in the chart\'s margin table.',
+      MOA:s2.name+' is a Military Operations Area. VFR flights may enter without permission, but military training may be under way: use extra caution and contact the controlling agency or Flight Service for its status (AIM 3-4-5). Times and altitudes are in the chart\'s margin table.',
+      A:s2.name+' is an Alert Area (A-): heavy pilot training or unusual activity. No permission needed, but be extra alert (AIM 3-4-6).',
+      W:s2.name+' is a Warning Area (W-), over international waters with hazards like military operations. No permission needed, but use extra caution (AIM 3-4-4).'}[k];
+    return {ok:good.includes(el.value), exp, why}; }
   if(q.kind==='ent'){ const el=document.querySelector('input[name=en]:checked'); if(!el) return null; const r=entryRule(seg.cls);
     const txt={clr:'Hear “cleared into the Class B” with your tail number',comm:'Establish two-way radio communication (ATC or Tower replies using your tail number)',ifr:'IFR flight plan and ATC clearance',none:'Nothing required'};
     return {ok:el.value===r, exp:txt[r], why:entryWhy(seg,A)}; }
@@ -1520,7 +1556,7 @@ async function submit(){
   await toChart();
   const cat=CATS[S.round].id, seg=S.segs[q.i], isFirst=(q.kind==='surface'||q.first); S.tot++; const topAlt=seg.open?70000:seg.hi, gb=G.bands[q.i];
   if(cat==='air') gb.show=true; else for(let k=0;k<=q.i;k++) S.segs[k].segIdx.forEach(x=>{G.bands[x].show=true;});
-  if(isFirst){ if(r.ok){ SFX.ignite(); G.ign=1; await sleep(1600); G.ign=0; G.rocket.lit=true; } else await explode(); }
+  if(isFirst){ if(r.ok){ if(q.kind==='sua'||G.rocket.lit){ await sleep(500); } else { SFX.ignite(); G.ign=1; await sleep(1600); G.ign=0; G.rocket.lit=true; } } else await explode(); }
   else if(r.ok){ SFX.whoosh(1.4); await flyTo(topAlt,1100+450*Math.log10(1+Math.abs(topAlt-G.rocket.alt)/500)); }
   else { SFX.whoosh(1); await flyTo(seg.lo+(topAlt-seg.lo)*.55,1000); await explode(); }
   if(cat==='air'){ if(q.kind==='change'){ gb.showHi=true; if(G.bands[q.i+1]) G.bands[q.i+1].show=true; } }
