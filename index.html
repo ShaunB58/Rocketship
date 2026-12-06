@@ -1721,7 +1721,7 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
     S.chalWho=who; const rk=acc?rankFor(acc/100):'';
     const c=$('challenge'); c.hidden=false; c.className='chal'; c.innerHTML='<div class="chal-h">⚔ Challenge from '+esc(who)+'</div><div class="chal-s">Beat <b>'+FT(S.chal)+'</b> points'+(at?' near '+esc(at.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase())):' from this spot')+(rk?' · '+esc(rk):'')+'</div>';
     const card=document.createElement('div'); card.className='chalcard';
-    card.innerHTML='<div class="cc-tag">⚔ Incoming challenge</div><div class="cc-who">'+esc(who)+' dares you to beat</div><div class="cc-score">'+FT(S.chal)+'</div>'
+    card.innerHTML='<div class="cc-tag">⚔ Incoming challenge</div><div class="cc-who">'+esc(who)+' challenges you to beat</div><div class="cc-score">'+FT(S.chal)+'</div>'
       +'<div class="cc-row">'+(rk?'<span>'+esc(rk)+'</span>':'')+(acc?'<span>'+acc+'% accuracy</span>':'')+(cb?'<span>best combo ×'+cb+'</span>':'')+'</div>'
       +'<div class="cc-at">'+(at?'Same spot: near '+esc(at.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase())):'Same spot, same airspace. Your turn.')+'</div>';
     const pt=$('paneTitle'); if(pt){ const t=$('tapline'); pt.insertBefore(card,t); t.textContent=t.textContent.replace('to begin','to accept'); } }
@@ -1868,6 +1868,10 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
   $('paneTitle').addEventListener('click',goExplain);
   addEventListener('keydown',e=>{ if(!on||pane) return; if(e.key==='Tab') return; goExplain(); });
   $('goMap').addEventListener('click',closeIntro);
+  /* a challenge link: the briefing offers to accept it, or to play somewhere else instead */
+  if(S.chal){ $('goMap').innerHTML='Accept the challenge &rarr;';
+    const alt=document.createElement('button'); alt.className='btn ghost'; alt.type='button'; alt.textContent='Pick my own spot instead'; $('goMap').after(alt);
+    alt.addEventListener('click',()=>{ S.chal=0; $('challenge').hidden=true; tapSeq++; pick=null; $('launch').disabled=true; $('spotInfo').textContent='Drag the chart to move across the US, scroll or pinch to zoom, then tap a spot. Zoom in to read the airspace first.'; $('mapToast').textContent=''; try{ history.replaceState(null,'',location.pathname); }catch(e){} home(); draw(); closeIntro(); }); }
   addEventListener('resize',size);
   size(); requestAnimationFrame(frame);
 })();
