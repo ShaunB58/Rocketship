@@ -452,6 +452,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
           <tr><td>Alert</td><td>A-211, magenta hatched line</td><td>No permission needed; be extra alert</td></tr>
           <tr><td>Warning</td><td>W-386, blue hatched line, offshore</td><td>No permission needed; use caution</td></tr>
         </tbody></table>
+        <p class="note"><b>TRSA</b> (thick gray circle, gray numbers): a Terminal Radar Service Area. It is a radar service program, not an airspace class; VFR participation is voluntary.</p>
         <p class="note">In the game, special use airspace adds one extra Entry question: assume the area is active and say what it takes to go in. TFRs change daily and are not on the sectional, so they are not in the game.</p>
       </section>
       <section data-p="msa" hidden>
@@ -1689,8 +1690,8 @@ function endGame(){
     +'<div class="stats"><div style="animation-delay:1.9s"><b>'+S.ok+'/'+S.tot+'</b><span>correct</span></div><div style="animation-delay:2s"><b>'+Math.round(pct*100)+'%</b><span>accuracy</span></div><div style="animation-delay:2.1s"><b>×'+S.best+'</b><span>best combo</span></div></div>'
     +'<div class="res">'+rows+'</div><div class="endbtns"><button class="btn" id="again">Fly this spot again</button><button class="btn ghost" id="newspot">Pick another spot</button><button class="btn ghost" id="share">Challenge a friend</button></div><div class="endbtns"><label class="note" for="shareName" style="align-self:center">Your name for the challenge</label><input type="text" id="shareName" maxlength="20" autocomplete="nickname" placeholder="optional" style="max-width:180px;min-height:38px"></div><p class="note" id="shareMsg"></p></div>';
   if(S.tough){ const t=S.tough, d=toughDone(); if(!d[t.id]||S.score>d[t.id]){ d[t.id]=S.score; try{ localStorage.setItem('rs_tough',JSON.stringify(d)); }catch(e){} }
-    el.querySelector('.endcard').insertAdjacentHTML('beforeend','<div class="whycard"><h3>Why this spot is tricky</h3>'+(t.why||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div><div class="endbtns"><button class="btn ghost" id="moreTough" type="button">More tough spots</button></div>');
-    $('moreTough').onclick=()=>{ renderTough(); $('tough').hidden=false; }; }
+    el.querySelector('.endcard').insertAdjacentHTML('beforeend','<div class="whycard"><h3>Why this spot is tricky</h3>'+(t.why||[]).map(x=>'<p>'+esc(x)+'</p>').join('')+'</div><div class="endbtns">'+(t.next?'<button class="btn" id="nextTough" type="button">Try part 2 &rarr;</button>':'')+'<button class="btn ghost" id="moreTough" type="button">More tough spots</button></div>');
+    $('moreTough').onclick=()=>{ renderTough(); $('tough').hidden=false; }; if(t.next) $('nextTough').onclick=()=>startTough(TOUGH.findIndex(x=>x.id===t.next)); }
   $('again').onclick=()=>launch(); $('newspot').onclick=toMap; $('share').onclick=shareSpot; try{ $('shareName').value=localStorage.getItem('rs_name')||''; }catch(e){} updScore();
   /* the score counts up with a ticking sound, then a victory fanfare */
   const target=S.score, bs=$('bigScore'), dur=reduce?0:1700, t0=performance.now(); let lastTick=0;
@@ -1756,10 +1757,36 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
     why:['First paragraph about the trap.','Second paragraph: the rule.'],
     key:{...}  // optional verified answer key: copy the "Answer key" line from a problem report; it then overrides the live data at this spot
    } */
-const TOUGH=[];
+const TOUGH=[
+ {id:'fortsmith',title:'Fort Smith, Arkansas',lat:35.375,lon:-94.330,why:[
+  'The big numbers right next to your spot belong to a TRSA (Terminal Radar Service Area), the thick gray circle. A TRSA is not one of the airspace classes. It is a radar service program that VFR pilots may join, but they don\'t have to, and it changes none of the answers.',
+  'Underneath it is an ordinary Class D: the dashed blue line, with its ceiling in the dashed box. Read the class symbols, not just whichever numbers are closest to your spot.']},
+ {id:'sfstadium',title:'Downtown San Francisco',lat:37.779,lon:-122.389,why:[
+  'Lots of layers stack up here, and the clues are spread out. The Class B overhead is set by the stacked blue numbers of the sector you are in: top number the ceiling, bottom number the floor, in hundreds of feet MSL.',
+  'The magenta "T" nearby is new to most students. A T in place of a ceiling means that Class C goes up to the floor of the Class B above it.',
+  'The magenta vignette is a long way off, but it still decides where Class E starts below the Bravo: 700 AGL on its shaded side, 1,200 AGL on the other. Find the nearest one, even when it is far away, and work out which side you are on.']},
+ {id:'boise',title:'Boise, Idaho',lat:43.487,lon:-116.225,next:'boise2',why:[
+  'You are inside the Class C core, which reaches the surface, so most students answer 200 knots. Being in Class C doesn\'t set the speed limit, though. Distance does.',
+  'FAR 91.117(b) sets 200 knots only within 4 NM of the primary airport, at or below 2,500 ft AGL. This spot is just inside the 5 NM core ring, more than 4 NM from Boise, so the limit is still 250 knots.']},
+ {id:'boise2',title:'Boise, part 2: farther out',lat:43.498,lon:-116.112,why:[
+  'Below the shelf floor (the bottom number, 46 = 4,600 MSL) you are not in Class C at all. Nothing in the equipment rules applies just because a Class C shelf is overhead, so no radio, transponder or ADS-B is required down there.',
+  'Climb into the shelf and you need all three: two-way radio, Mode C and ADS-B Out. Climb above the Class C ceiling (69 = 6,900 MSL) and the radio drops off, but Mode C and ADS-B stay required: FAR 91.215 and 91.225 cover the airspace above a Class C, up to 10,000 MSL. Above 10,000 MSL they are required anyway.']},
+ {id:'wasatch',title:'High in the Wasatch',lat:40.556,lon:-111.653,why:[
+  'The ground here is already above 10,000 ft MSL, and that flips three rules students expect.',
+  'Weather: the 5-111 minimums are for above 1,200 ft AGL. Class G at or below 1,200 AGL keeps its near-the-ground minimums (1 SM clear of clouds by day) no matter how high the MSL altitude is.',
+  'Speed: the 250 knot limit only applies below 10,000 MSL. You start above it, so there is no speed limit right off the pad.',
+  'Equipment: the Salt Lake Mode C veil only applies below 10,000 MSL. Above 10,000 MSL a transponder and ADS-B are required, except within 2,500 ft of the ground. So nothing is required at the surface, and both become required once you are more than 2,500 ft AGL.']},
+ {id:'harrisburg',title:'Between Harrisburg\'s airports',lat:40.139,lon:-76.838,why:[
+  'You are under the Harrisburg Class C shelf, with a Class D close by, but more than 4 NM from either primary airport. So the speed limit at the surface stays 250 knots.',
+  'The 200 knot limit for flying underneath a shelf only applies to Class B. Under a Class C shelf, only the 4 NM rule can lower it.',
+  'The magenta vignette is far from your spot, but you are on its shaded side, so Class E starts at 700 AGL. Then comes Class C at the shelf floor (26 = 2,600 MSL), and Class E again above the ceiling (44 = 4,400 MSL).']},
+ {id:'teterboro',title:'Teterboro, New Jersey',lat:40.850,lon:-74.057,why:[
+  'The dashed box says 25, so the Class D goes up to 2,500 ft. But the New York Class B floor here is 1,800 ft (70 over 18). Where two classes overlap, the more restrictive one wins, and Class B beats Class D. So it is Class D from the surface to 1,800 ft, then Class B.',
+  'Speed has a second trap. Within 4 NM of Teterboro, at or below 2,500 AGL, the limit is 200 knots, but FAR 91.117(b) says that rule does not apply inside Class B. Once you climb into the Bravo at 1,800 ft, the limit goes back to 250 knots.']}
+];
 function toughDone(){ try{ return JSON.parse(localStorage.getItem('rs_tough')||'{}')||{}; }catch(e){ return {}; } }
 function renderTough(){ const L=$('toughList'), done=toughDone();
-  if(!TOUGH.length){ L.innerHTML='<p class="note">No tough spots yet. Your instructor is putting the first ones together.</p>'; return; }
+  if(!TOUGH.length){ L.innerHTML='<p class="note">No tough spots yet.</p>'; return; }
   L.innerHTML=TOUGH.map((t,i)=>'<button class="tspot'+(done[t.id]?' done':'')+'" type="button" data-i="'+i+'"><span class="tn">'+(done[t.id]?'✓':(i+1))+'</span><span class="tt">'+esc(t.title)+'</span><span class="ts">'+(done[t.id]?'best '+FT(done[t.id]):'')+'</span></button>').join(''); }
 function startTough(i){ const t=TOUGH[i]; if(!t) return; $('tough').hidden=true; S.chal=0; $('challenge').hidden=true; S.tough=t;
   const intro=$('intro'); if(intro&&!intro.classList.contains('out')){ const g=$('goMap'); if(g) g.click(); }
