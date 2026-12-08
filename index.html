@@ -47,6 +47,12 @@ h1{font-size:28px;line-height:1.1} h2{font-size:20px}
 .arena{display:flex;flex-direction:column;gap:14px}
 .arena>.wrap{margin:0;max-width:none;width:100%}
 .playing .chartbar,.playing details,.playing #srchHelp{display:none}
+.viewfab{display:none;position:absolute;right:10px;bottom:10px;z-index:6;font:600 15px var(--f-sans,system-ui),system-ui,sans-serif;padding:10px 16px;min-height:44px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);background:rgba(15,23,42,.78);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.viewfab:hover{background:rgba(15,23,42,.92)}
+.playing .viewfab{display:block}
+.viewfab .vs{display:none}
+@media (max-width:600px){.viewfab{right:auto;left:8px;bottom:8px;padding:8px 12px;font-size:14px}.viewfab .vl{display:none}.viewfab .vs{display:inline}}
+.playing.review .viewfab{background:#e4572e;border-color:#e4572e}
 .playing #chart{height:320px;cursor:default}
 @media(min-width:900px){
   .arena{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}
@@ -258,7 +264,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
       <button class="btn ghost sq" id="zout" aria-label="Zoom out">−</button>
       <button class="btn ghost" id="zall" style="min-height:44px">Reset view</button>
     </div>
-    <div class="chartbox"><canvas id="chart" aria-label="FAA sectional chart of the contiguous United States. Drag to pan, pinch or scroll to zoom, tap to choose a spot."></canvas><canvas id="fx" aria-hidden="true"></canvas><div class="banner" id="banner" aria-live="polite"></div></div>
+    <div class="chartbox"><canvas id="chart" aria-label="FAA sectional chart of the contiguous United States. Drag to pan, pinch or scroll to zoom, tap to choose a spot."></canvas><canvas id="fx" aria-hidden="true"></canvas><div class="banner" id="banner" aria-live="polite"></div><button class="viewfab" id="viewFab" type="button" aria-label="Switch between the rocket and the chart">🗺️ <span class="vl">See the chart</span><span class="vs">Chart</span></button></div>
     <p class="note" id="chartStatus" role="status" style="margin:0">Loading the FAA sectional…</p>
   </section>
 
@@ -1725,6 +1731,7 @@ function endGame(){
   /* bring the chart into view so the blast-off and fireworks are seen, and stay there */
   { const r=$('left').getBoundingClientRect(); if(Math.abs(r.top)>8) $('left').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); }
 }
+const LAUNCH_NM=8; /* launch always starts at least this close (half-height of the view, NM) */
 const scaleForNM=(r,lat)=>(H/2)/(r/60/Math.cos(lat*Math.PI/180)/360);
 async function launch(){
   if(S.launching) return; S.launching=true; const ar=$('arena'); ar.classList.add('xfade'); await sleep(280);
@@ -1733,7 +1740,7 @@ async function launch(){
   const saved=flight?flight.saved:{cx:V.cx,cy:V.cy,s:V.s};
   ar.classList.add('playing'); $('setup').classList.add('hidden-screen'); $('screenEnd').classList.add('hidden-screen'); $('screenGame').classList.remove('hidden-screen');
   sizeChart(); sizeGauge();
-  review=false; ar.classList.remove('review'); $('reviewBtn').textContent='Review the chart'; const s0=Math.min(V.max,Math.max(saved.s,scaleForNM(30,pick.lat)));
+  review=false; ar.classList.remove('review'); setViewBtns(); const s0=Math.min(V.max,Math.max(saved.s,scaleForNM(LAUNCH_NM,pick.lat)));
   flight={cx:wxf(pick.lon),cy:wyf(pick.lat),s0,sTop:Math.max(V.min,s0/2.4),saved}; enterMap(); prefetchFlight();
   initFx(); G.active=true; requestAnimationFrame(loop); updScore(); startRound();
   /* everything is set up while the screen is hidden; fade back in once the chart is in place */
@@ -1748,7 +1755,9 @@ async function toMap(){
 }
 $('launch').onclick=()=>{ if(pick&&pick.A) launch(); };
 $('backMap').onclick=toMap;
-$('reviewBtn').onclick=()=>{ if(!flight) return; review=!review; $('arena').classList.toggle('review',review); $('reviewBtn').textContent=review?'Back to the rocket':'Review the chart';
+function setViewBtns(){ $('reviewBtn').textContent=review?'Back to the rocket':'Review the chart'; $('viewFab').innerHTML=review?'🚀 <span class="vl">Back to the rocket</span><span class="vs">Rocket</span>':'🗺️ <span class="vl">See the chart</span><span class="vs">Chart</span>'; $('viewFab').setAttribute('aria-pressed',review?'true':'false'); }
+$('viewFab').onclick=()=>$('reviewBtn').onclick();
+$('reviewBtn').onclick=()=>{ if(!flight) return; review=!review; $('arena').classList.toggle('review',review); setViewBtns();
   if(!review) HL=null;
   if(review){ box.style.background=''; G.bgs=''; fx.clearRect(0,0,W,H); V.s=flight.s0; V.cx=flight.cx; V.cy=flight.cy; sizeChart(); updStatus(); } else { sizeChart(); } };
 addEventListener('resize',()=>{ sizeChart(); if(playing){ sizeGauge(); if(flight) flight.sTop=Math.max(V.min,flight.s0/2.4); } });
@@ -1766,7 +1775,7 @@ if(matchMedia('(min-width:900px)').matches) $('keyBox').open=true;
       +'<div class="cc-row">'+(rk?'<span>'+esc(rk)+'</span>':'')+(acc?'<span>'+acc+'% accuracy</span>':'')+(cb?'<span>best combo ×'+cb+'</span>':'')+'</div>'
       +'<div class="cc-at">'+(at?'Same spot: near '+esc(at.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase())):'Same spot, same airspace. Your turn.')+'</div>';
     const pt=$('paneTitle'); if(pt){ const t=$('tapline'); pt.insertBefore(card,t); t.textContent=t.textContent.replace('to begin','to accept'); } }
-  V.s=Math.min(V.max,Math.max(V.min,scaleForNM(30,lat))); V.cx=wxf(lon); V.cy=wyf(lat); sizeChart(); draw(); pickSpot(lat,lon); })();
+  V.s=Math.min(V.max,Math.max(V.min,scaleForNM(12,lat))); V.cx=wxf(lon); V.cy=wyf(lat); sizeChart(); draw(); pickSpot(lat,lon); })();
 /* ---------- Tough spots ----------
    Hand-picked spots with tricky rules. Each entry:
    {id:'harrisburg', title:'Under the shelf near Harrisburg', lat:40.142, lon:-76.837,
