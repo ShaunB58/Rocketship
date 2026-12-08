@@ -1320,12 +1320,16 @@ function drawFlight(){
     if(m.life<=0||m.y>H+60){ FIG.splice(i,1); continue; }
     if(m.t%2===0) SM.push({x:m.x,y:m.y,vx:(Math.random()-.5)*.6,vy:-.4,r:3*k,life:.7});
     c.save(); c.globalAlpha=Math.min(1,m.life*1.6); c.translate(m.x,m.y); c.rotate(m.rot); c.scale(k,k);
-    for(let j=0;j<4;j++){ const fh=16+Math.random()*14, fx2=(Math.random()-.5)*8; const gg=c.createLinearGradient(0,-4,0,-4-fh); gg.addColorStop(0,'rgba(255,220,90,.95)'); gg.addColorStop(.5,'rgba(255,120,30,.85)'); gg.addColorStop(1,'rgba(255,60,20,0)'); c.fillStyle=gg; c.beginPath(); c.moveTo(fx2-7,0); c.quadraticCurveTo(fx2,-4-fh*1.2,fx2+7,0); c.fill(); }
-    const fl=Math.sin(m.t*.9)*.9; c.strokeStyle='#f4f6f8'; c.lineCap='round'; c.lineWidth=3.2;
+    const fl=Math.sin(m.t*.9)*.9;
+    /* flames licking up from the shoulders, arms, back and legs (he is falling, so they trail upward) */
+    const flame=(x,y,h,w,a)=>{ h*=.75+Math.random()*.5; const sx=(Math.random()-.5)*w*.8; const gg=c.createLinearGradient(0,y,0,y-h); gg.addColorStop(0,'rgba(255,230,120,'+a+')'); gg.addColorStop(.45,'rgba(255,125,30,'+(a*.9)+')'); gg.addColorStop(1,'rgba(230,40,10,0)'); c.fillStyle=gg; c.beginPath(); c.moveTo(x-w,y); c.quadraticCurveTo(x-w*.6+sx,y-h*.55,x+sx,y-h); c.quadraticCurveTo(x+w*.6+sx,y-h*.55,x+w,y); c.closePath(); c.fill(); };
+    flame(-6,1,20,4.5,.9); flame(6,1,20,4.5,.9); flame(0,6,16,5,.85); flame(-4,13,12,3.5,.8); flame(4,13,12,3.5,.8);
+    flame(-7,-4+fl*5,11,3,.85); flame(7,-4-fl*5,11,3,.85); c.strokeStyle='#f4f6f8'; c.lineCap='round'; c.lineWidth=3.2;
     c.beginPath(); c.moveTo(0,-2); c.lineTo(0,9); c.stroke();
     c.beginPath(); c.moveTo(0,1); c.lineTo(-7,-4+fl*5); c.moveTo(0,1); c.lineTo(7,-4-fl*5); c.stroke();
     c.beginPath(); c.moveTo(0,9); c.lineTo(-5,17-fl*3); c.moveTo(0,9); c.lineTo(5,17+fl*3); c.stroke();
     c.fillStyle='#f4f6f8'; c.beginPath(); c.arc(0,-7,5,0,7); c.fill(); c.fillStyle='#3f86d6'; c.beginPath(); c.ellipse(1.4,-7.4,3,2.2,0,0,7); c.fill();
+    flame(-4,1,8,2.2,.95); flame(4,1,8,2.2,.95); flame(0,8,7,2,.9); flame(-5,16-fl*3,6,1.8,.9); flame(5,16+fl*3,6,1.8,.9);
     c.restore(); }
   for(let i=POP.length-1;i>=0;i--){ const q=POP[i]; q.y-=.9; q.life-=.014; if(q.life<=0){POP.splice(i,1);continue;} c.globalAlpha=Math.min(1,q.life*1.6); c.font='700 '+Math.round((q.big?46:24)*sc)+'px '+css('--f-display'); c.textAlign='center'; c.lineWidth=q.big?5:3; c.strokeStyle='rgba(60,25,0,.85)'; c.strokeText(q.txt,q.x,q.y); c.fillStyle=q.col||'#ffd45e'; c.fillText(q.txt,q.x,q.y); } c.globalAlpha=1;
   const b=classAt(alt), big=alt>=60000?'FL600':FT(alt), narrow=W<430, sco=(typeof S!=='undefined'&&S.score)||0;
@@ -1354,6 +1358,67 @@ function explode(){
   if(!reduce&&G.rocket.alt>G.e+300){ const dir=Math.random()<.5?-1:1; FIG.push({x:gp.x,y:gp.y,vx:0,vy:-.8,rot:0,vr:dir,life:1,t:0}); SFX.scream(.2); } if(!reduce) POP.push({x:gp.x,y:gp.y-44,txt:'BOOM!',life:1.3,col:'#ff6a3d',big:true}); for(let i=0;i<80;i++){const a=Math.random()*6.283, v=1+Math.random()*5; FP.push({x:gp.x,y:gp.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,life:.7+Math.random()*.6,s:2+Math.random()*4,col:cols[i%5]});}
   return new Promise(r=>setTimeout(r,reduce?150:1000));
 }
+/* ---- scream voice synth ---- */
+const sGauss=()=>{ let s=0; for(let i=0;i<4;i++) s+=Math.random(); return (s-2)/.577; };
+/* smooth curve through [time, value] points */
+function sCurve(P,t){ if(t<=P[0][0]) return P[0][1]; for(let i=1;i<P.length;i++) if(t<=P[i][0]){ const [a,va]=P[i-1],[b,vb]=P[i], u=(t-a)/(b-a), s=.5-.5*Math.cos(Math.PI*u); return va+(vb-va)*s; } return P[P.length-1][1]; }
+
+/* One scream, rendered sample by sample.
+   size  = how small he is (1 = adult man, 1.5 = child, 2 = tiny)
+   shape = 'wilhelm' (aah-AAAH-ugh) or 'long' (one long falling scream)
+   fall  = extra seconds of dropping away (pitch sags, sound dulls and fades)
+   rasp  = how rough/strained the voice is */
+function screamPCM(sr,{size=1.8,shape='wilhelm',fall=0,rasp=1,dur,vib=1,oo=0}){
+  const W=shape==='wilhelm';
+  dur=dur||(W?1.15:1.5)/Math.sqrt(size/1.4);
+  const SH={
+    long:[[[0,.85],[.06,1.2],[.25,1.25],[.55,1.12],[.8,.95],[1,.7]],[[0,0],[.05,1],[.5,.9],[.85,.65],[1,fall?.6:.03]],[[0,.8],[.15,.4],[.6,.3],[1,.8]]],
+    panic:[[[0,.85],[.05,1.15],[.2,1.3],[.4,1.42],[.6,1.35],[.82,1.05],[1,.72]],[[0,0],[.04,.85],[.4,1],[.7,.85],[.9,.5],[1,.03]],[[0,.7],[.2,.4],[.45,.9],[.6,.6],[1,.9]]],
+    two:[[[0,.85],[.04,1.15],[.18,1.2],[.32,1.0],[.36,.85],[.40,.9],[.45,1.28],[.65,1.3],[.85,1.0],[1,.7]],[[0,0],[.03,.85],[.28,.8],[.34,.05],[.38,.05],[.43,1],[.75,.85],[.92,.5],[1,.03]],[[0,.8],[.2,.4],[.3,.9],[.45,1],[.6,.4],[1,.8]]]};
+  const sh=SH[shape];
+  const T=dur+fall, N=Math.floor(T*sr), out=new Float32Array(N);
+  const f0=410*size*(0.95+Math.random()*.1), fsz=Math.pow(size,.62);
+  /* pitch shape (times as a share of the scream) */
+  const PP=sh?sh[0]:W?[[0,.8],[.04,1.12],[.12,1.06],[.30,1.18],[.42,1.1],[.48,.9],[.54,1.28],[.70,1.2],[.88,.92],[1,.62]]
+            :[[0,.85],[.06,1.2],[.25,1.25],[.55,1.12],[.8,.95],[1,.7]];
+  /* loudness */
+  const AP=sh?sh[1]:W?[[0,0],[.03,1],[.42,.9],[.48,.45],[.54,1],[.86,.8],[1,fall?.75:.03]]:[[0,0],[.05,1],[.5,.9],[.85,.65],[1,fall?.6:.03]];
+  /* strain/rasp: strongest on the two bursts */
+  const RP=sh?sh[2]:W?[[0,.9],[.12,.5],[.4,.3],[.52,1],[.66,.45],[1,.7]]:[[0,.8],[.15,.4],[.6,.3],[1,.8]];
+  /* mouth shape: wide "ah" sliding to "uh/oh" at the end */
+  const VA=oo?[800,1150,2600,3500,4400]:[1000,1400,2700,3600,4500], VU=oo?[560,850,2500,3400,4300]:[640,1000,2550,3500,4400], BW=[110,120,180,260,320];
+  const R=VA.map(()=>({y1:0,y2:0,a:0,b:0,c:0}));
+  const nR=VA.map(()=>({y1:0,y2:0}));
+  let gz=0, ph=0, per=1, amp=1, cyc=0, uPrev=0, vph=Math.random()*6, drift=0, dc=0, lpz=0;
+  const vibR=5.2+Math.random()*1.2, bigJ=.012, rnd=[Math.random()*9,Math.random()*9];
+  for(let n=0;n<N;n++){
+    const t=n/sr, x=Math.min(1,t/dur), late=Math.max(0,(t-dur)/Math.max(fall,1e-3));
+    if((n&31)===0){ /* update the throat filters every 32 samples */
+      const v=Math.max(0,Math.min(1,(x-.72)/.28)), f2=fall?1-.25*late:1;
+      for(let k=0;k<5;k++){ const F=(VA[k]+(VU[k]-VA[k])*v)*fsz*f2, B=BW[k]*fsz, r=Math.exp(-Math.PI*B/sr);
+        R[k].c=-r*r; R[k].b=2*r*Math.cos(2*Math.PI*F/sr); R[k].a=1-R[k].b-R[k].c; } }
+    const rs=sCurve(RP,x)*rasp;
+    /* new vocal-cord cycle: pick the next period with a little natural shake */
+    let f=f0*sCurve(PP,x)*(1+.022*vib*Math.sin(2*Math.PI*vibR*t+vph)+.012*vib*Math.sin(2*Math.PI*2.3*t+rnd[0]))*(fall?Math.pow(.6,late):1);
+    ph+=f/sr*per;
+    if(ph>=1){ ph-=1; cyc++; per=1+sGauss()*(bigJ+.02*rs); amp=(1+sGauss()*(.06+.1*rs))*((cyc&1)?1-.45*rs:1); }
+    /* glottal pulse: quick open, sharp close (a strained voice closes hard) */
+    const oq=.5, tp=oq*.68, tn=oq*.32; let u;
+    if(ph<tp) u=.5*(1-Math.cos(Math.PI*ph/tp)); else if(ph<tp+tn) u=Math.cos(Math.PI/2*(ph-tp)/tn); else u=0;
+    u*=amp; let s=(u-uPrev)*sr/f/40; uPrev=u;
+    /* breath noise, puffed out while the cords are open */
+    const open=ph<tp+tn?1:.25; s+=sGauss()*(.06+.05*rs)*open*.4;
+    /* through the throat and mouth (cascade of resonances) */
+    for(let k=0;k<5;k++){ const r=R[k], y=r.a*s+r.b*r.y1+r.c*r.y2; r.y2=r.y1; r.y1=y; s=y; }
+    let a=sCurve(AP,x); if(fall) a*=Math.pow(1-late,1.6); a*=Math.min(1,(N-n)/(.03*sr));
+    s*=a;
+    if(shape==='two'&&x>.335&&x<.41){ const w=Math.sin(Math.PI*(x-.335)/.075), z=sGauss(); gz+=.25*(z-gz); s+=(z-gz)*w*w*.045; }
+    if(fall){ const fc=9000*Math.pow(.15,late), al=1-Math.exp(-2*Math.PI*fc/sr); lpz+=al*(s-lpz); s=lpz; }
+    dc+= .002*(s-dc); out[n]=s-dc; }
+  let pk=0; for(const v of out) pk=Math.max(pk,Math.abs(v)); for(let n=0;n<N;n++) out[n]*=.9/pk;
+  return out; }
+
+
 const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=localStorage.getItem('rs_sound')!=='0'; }catch(e){}
   /* one shared chain: everything goes through a compressor, with a little room reverb on a send */
   const A=()=>{ if(!on) return null; if(!ac){ try{ ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
@@ -1407,20 +1472,9 @@ const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=loc
       [0,.2,.4].forEach((d,i)=>{ tone(i<2?880:1320,.09,'sine',.14,d,0,.25); tone(i<2?1760:2640,.06,'sine',.03,d,0,.25); });
       noise(1.5,.5,180,3800,'bandpass',.6,.35,.7,.05,-.2,.2); noise(1.2,.4,60,260,'lowpass',.6,.2,0,.04);
       tone(70,1,'sawtooth',.07,.6,160,.2); tone(55,.5,'sine',.5,.6,32,.2); },
-    /* a small, far-off scream: a high voice with breath and rasp, an uneven wavering pitch, fading and dulling as it falls away */
-    scream(delay){ const c=A(); if(!c) return; const t=c.currentTime+(delay||0), d=1.9;
-      const o=c.createOscillator(), o2=c.createOscillator(); o.type='sawtooth'; o2.type='sawtooth'; o2.detune.value=14;
-      const f0=1150+Math.random()*150; [o,o2].forEach(x=>{ const fq=x.frequency; fq.setValueAtTime(f0*.82,t); fq.exponentialRampToValueAtTime(f0*1.18,t+.16);
-        let tt=t+.16; while(tt<t+d*.75){ tt+=.07+Math.random()*.09; fq.linearRampToValueAtTime(f0*(1.05+Math.random()*.2),tt); } fq.exponentialRampToValueAtTime(f0*.7,t+d); });
-      const jit=c.createOscillator(), jg=c.createGain(), jit2=c.createOscillator(), jg2=c.createGain(); jit.frequency.value=5.3; jg.gain.value=f0*.025; jit2.frequency.value=8.7; jg2.gain.value=f0*.015;
-      jit.connect(jg); jit2.connect(jg2); [o,o2].forEach(x=>{ jg.connect(x.frequency); jg2.connect(x.frequency); });
-      const vox=c.createGain(); vox.gain.value=.5; o.connect(vox); o2.connect(vox);
-      const br=c.createBufferSource(); br.buffer=NB; const bf=c.createBiquadFilter(); bf.type='highpass'; bf.frequency.value=2500; const bg=c.createGain(); bg.gain.value=.35; br.connect(bf); bf.connect(bg);
-      const mix=c.createGain(); for(const [fq,q,v] of [[1700,5,1],[2800,7,.7],[4100,9,.35]]){ const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=fq; f.Q.value=q; const fg=c.createGain(); fg.gain.value=v; vox.connect(f); bg.connect(f); f.connect(fg); fg.connect(mix); }
-      const far=c.createBiquadFilter(); far.type='lowpass'; far.frequency.setValueAtTime(9000,t); far.frequency.exponentialRampToValueAtTime(1800,t+d);
-      const g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.22,t+.05); g.gain.setValueAtTime(.22,t+.35); g.gain.exponentialRampToValueAtTime(.0001,t+d);
-      mix.connect(far); far.connect(g); dest(g,.35);
-      for(const x of [o,o2,jit,jit2]){ x.start(t); x.stop(t+d+.05); } br.start(t,Math.random()); br.stop(t+d+.05); },
+    /* a tiny astronaut's long, ragged scream ("D"): a voice built from vocal-cord pulses, breath and a small throat */
+    scream(delay){ const c=A(); if(!c) return; try{ const d=screamPCM(c.sampleRate,{size:1.8,shape:'long',rasp:1.2}), b=c.createBuffer(1,d.length,c.sampleRate); b.copyToChannel(d,0);
+      const src=c.createBufferSource(); src.buffer=b; const g=c.createGain(); g.gain.value=.22; src.connect(g); dest(g,.3); src.start(c.currentTime+(delay||0)); }catch(e){} },
     tick(){ tone(900,.05,'square',.04); } };
 })();
 $('sndBtn').onclick=()=>{ SFX.set(!SFX.on); $('sndBtn').textContent='Sound: '+(SFX.on?'on':'off'); $('sndBtn').setAttribute('aria-pressed',SFX.on); if(SFX.on) SFX.tick(); };
