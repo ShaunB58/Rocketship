@@ -47,12 +47,10 @@ h1{font-size:28px;line-height:1.1} h2{font-size:20px}
 .arena{display:flex;flex-direction:column;gap:14px}
 .arena>.wrap{margin:0;max-width:none;width:100%}
 .playing .chartbar,.playing details,.playing #srchHelp{display:none}
-.viewfab{display:none;position:absolute;right:10px;bottom:10px;z-index:6;font:600 15px var(--f-sans,system-ui),system-ui,sans-serif;padding:10px 16px;min-height:44px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);background:rgba(15,23,42,.78);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.viewfab:hover{background:rgba(15,23,42,.92)}
-.playing .viewfab{display:block}
-.viewfab .vs{display:none}
-@media (max-width:600px){.viewfab{right:auto;left:8px;bottom:8px;padding:8px 12px;font-size:14px}.viewfab .vl{display:none}.viewfab .vs{display:inline}}
-.playing.review .viewfab{background:#e4572e;border-color:#e4572e}
+.rvhint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:6;max-width:calc(100% - 24px);padding:8px 14px;border-radius:8px;background:rgba(15,23,42,.88);color:#fff;font:600 14px system-ui,sans-serif;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+.rvhint.show{opacity:1}
+#reviewBtn{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.playing:not(.review) #chart{touch-action:pan-y}
 .playing #chart{height:320px;cursor:default}
 @media(min-width:900px){
   .arena{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}
@@ -264,7 +262,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
       <button class="btn ghost sq" id="zout" aria-label="Zoom out">−</button>
       <button class="btn ghost" id="zall" style="min-height:44px">Reset view</button>
     </div>
-    <div class="chartbox"><canvas id="chart" aria-label="FAA sectional chart of the contiguous United States. Drag to pan, pinch or scroll to zoom, tap to choose a spot."></canvas><canvas id="fx" aria-hidden="true"></canvas><div class="banner" id="banner" aria-live="polite"></div><button class="viewfab" id="viewFab" type="button" aria-label="Switch between the rocket and the chart">🗺️ <span class="vl">See the chart</span><span class="vs">Chart</span></button></div>
+    <div class="chartbox"><canvas id="chart" aria-label="FAA sectional chart of the contiguous United States. Drag to pan, pinch or scroll to zoom, tap to choose a spot."></canvas><canvas id="fx" aria-hidden="true"></canvas><div class="banner" id="banner" aria-live="polite"></div><div class="rvhint" id="rvHint" role="status"></div></div>
     <p class="note" id="chartStatus" role="status" style="margin:0">Loading the FAA sectional…</p>
   </section>
 
@@ -308,7 +306,7 @@ details summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.03
   <section id="screenGame" class="wrap hidden-screen" style="gap:12px">
     <div class="bar">
       <div class="cat" id="cats"></div>
-      <button class="btn ghost" id="reviewBtn" style="padding:6px 12px;min-height:36px;font-size:14px">Review the chart</button>
+      <button class="btn" id="reviewBtn" style="padding:6px 14px;min-height:40px;font-size:15px">🗺️ Review the chart</button>
       <button class="btn ghost" id="backMap" style="padding:6px 12px;min-height:36px;font-size:14px">Pick another spot</button>
       <button class="btn ghost" id="basicsGame" style="padding:6px 12px;min-height:36px;font-size:14px">Basics</button>
     </div>
@@ -837,14 +835,21 @@ function jumpTo(lat,lon,radNM){ V.s=Math.min(V.max,(Math.min(W,H)*.45)/(nmPx(rad
 /* pointer handling: drag to pan, pinch/wheel to zoom, tap to pick */
 const ptrs=new Map(); let moved=0, lastPinch=0;
 const rel=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
-cv.addEventListener('pointerdown',e=>{ if(playing&&!review) return; cv.setPointerCapture(e.pointerId); const [x,y]=rel(e); ptrs.set(e.pointerId,{x,y}); moved=0; lastPinch=0; });
-cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; const [x,y]=rel(e), p=ptrs.get(e.pointerId);
+const canReview=()=>!!(playing&&flight&&!review&&!S.busy&&!S.anim&&!S.launching&&!G.finale);
+let rvG=null; const rvPts=new Map();
+function autoReview(){ if(!canReview()) return; rvPts.clear(); rvG=null; $('reviewBtn').onclick();
+  let seen=false; try{ seen=localStorage.getItem('rs_rvhint')==='1'; localStorage.setItem('rs_rvhint','1'); }catch(e){}
+  if(!seen){ const h=$('rvHint'); h.textContent='Chart view. Tap 🚀 Back to the rocket to return.'; h.classList.add('show'); setTimeout(()=>h.classList.remove('show'),3500); } }
+cv.addEventListener('pointerdown',e=>{ if(playing&&!review){ if(canReview()){ rvPts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(rvPts.size>=2) autoReview(); } return; } cv.setPointerCapture(e.pointerId); const [x,y]=rel(e); ptrs.set(e.pointerId,{x,y}); moved=0; lastPinch=0; });
+cv.addEventListener('pointermove',e=>{ if(rvPts.has(e.pointerId)){ const p=rvPts.get(e.pointerId), dx=Math.abs(e.clientX-p.x), dy=Math.abs(e.clientY-p.y);
+    if(e.pointerType==='mouse'){ if(e.buttons&&dx+dy>8) autoReview(); } else if(dx>16&&dx>dy) autoReview(); return; }
+  if(!ptrs.has(e.pointerId)) return; const [x,y]=rel(e), p=ptrs.get(e.pointerId);
   if(ptrs.size===1){ const dx=x-p.x,dy=y-p.y; moved+=Math.abs(dx)+Math.abs(dy); V.cx-=dx/V.s; V.cy-=dy/V.s; clampView(); scheduleDraw(); }
   else if(ptrs.size===2){ ptrs.set(e.pointerId,{x,y}); const [a,b]=[...ptrs.values()], d=Math.hypot(a.x-b.x,a.y-b.y); moved+=10; if(lastPinch) zoomAt(d/lastPinch,(a.x+b.x)/2,(a.y+b.y)/2); lastPinch=d; return; }
   ptrs.set(e.pointerId,{x,y}); });
-const endP=e=>{ const had=ptrs.has(e.pointerId), one=ptrs.size===1; ptrs.delete(e.pointerId); lastPinch=0; if(had&&one&&moved<8&&e.type==='pointerup'){ const [x,y]=rel(e); onTap(x,y); } };
+const endP=e=>{ rvPts.delete(e.pointerId); const had=ptrs.has(e.pointerId), one=ptrs.size===1; ptrs.delete(e.pointerId); lastPinch=0; if(had&&one&&moved<8&&e.type==='pointerup'){ const [x,y]=rel(e); onTap(x,y); } };
 cv.addEventListener('pointerup',endP); cv.addEventListener('pointercancel',endP);
-cv.addEventListener('wheel',e=>{ if(playing&&!review) return; e.preventDefault(); const [x,y]=rel(e); zoomAt(Math.pow(1.0018,-e.deltaY),x,y); },{passive:false});
+cv.addEventListener('wheel',e=>{ if(playing&&!review){ if(canReview()&&(e.ctrlKey||document.documentElement.scrollHeight<=innerHeight+4)){ e.preventDefault(); autoReview(); } return; } e.preventDefault(); const [x,y]=rel(e); zoomAt(Math.pow(1.0018,-e.deltaY),x,y); },{passive:false});
 $('zin').onclick=()=>zoomAt(1.6,W/2,H/2); $('zout').onclick=()=>zoomAt(1/1.6,W/2,H/2); $('zall').onclick=()=>{home();draw();updStatus();};
 const APT_URL='https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/US_Airport/FeatureServer/0/query';
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1755,8 +1760,7 @@ async function toMap(){
 }
 $('launch').onclick=()=>{ if(pick&&pick.A) launch(); };
 $('backMap').onclick=toMap;
-function setViewBtns(){ $('reviewBtn').textContent=review?'Back to the rocket':'Review the chart'; $('viewFab').innerHTML=review?'🚀 <span class="vl">Back to the rocket</span><span class="vs">Rocket</span>':'🗺️ <span class="vl">See the chart</span><span class="vs">Chart</span>'; $('viewFab').setAttribute('aria-pressed',review?'true':'false'); }
-$('viewFab').onclick=()=>$('reviewBtn').onclick();
+function setViewBtns(){ $('reviewBtn').textContent=review?'🚀 Back to the rocket':'🗺️ Review the chart'; }
 $('reviewBtn').onclick=()=>{ if(!flight) return; review=!review; $('arena').classList.toggle('review',review); setViewBtns();
   if(!review) HL=null;
   if(review){ box.style.background=''; G.bgs=''; fx.clearRect(0,0,W,H); V.s=flight.s0; V.cx=flight.cx; V.cy=flight.cy; sizeChart(); updStatus(); } else { sizeChart(); } };
