@@ -1487,7 +1487,7 @@ const SFX=(()=>{ let ac=null, on=true, out=null, verb=null, NB=null; try{ on=loc
       tone(70,1,'sawtooth',.07,.6,160,.2); tone(55,.5,'sine',.5,.6,32,.2); },
     /* a tiny astronaut's long, ragged scream ("D"): a voice built from vocal-cord pulses, breath and a small throat */
     scream(delay){ const c=A(); if(!c) return; try{ const d=screamPCM(c.sampleRate,{size:1.8,shape:'long',rasp:1.2}), b=c.createBuffer(1,d.length,c.sampleRate); b.copyToChannel(d,0);
-      const src=c.createBufferSource(); src.buffer=b; const g=c.createGain(); g.gain.value=.22; src.connect(g); dest(g,.3); src.start(c.currentTime+(delay||0)); }catch(e){} },
+      const src=c.createBufferSource(); src.buffer=b; const g=c.createGain(); g.gain.value=.14; src.connect(g); dest(g,.3); src.start(c.currentTime+(delay||0)); }catch(e){} },
     tick(){ tone(900,.05,'square',.04); } };
 })();
 $('sndBtn').onclick=()=>{ SFX.set(!SFX.on); $('sndBtn').textContent='Sound: '+(SFX.on?'on':'off'); $('sndBtn').setAttribute('aria-pressed',SFX.on); if(SFX.on) SFX.tick(); };
